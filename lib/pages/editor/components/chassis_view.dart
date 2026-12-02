@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:plc_core/plc_core.dart';
 
 import '../../../controllers/program.controller.dart';
+import '../../../controllers/remote_io.controller.dart';
 import '../../../controllers/runtime.controller.dart';
+import '../../../models/remote_io_state.model.dart';
 import '../../../models/runtime_state.model.dart';
 import '../../../theme/app_theme.dart';
 
@@ -39,10 +41,39 @@ class _ChassisConfigViewState extends ConsumerState<ChassisConfigView> {
       ],
     ),
     ('Mistas', [ModuleCatalog.io12, ModuleCatalog.nio4v]),
+    (
+      'E/S Remota (ESP32)',
+      [
+        ModuleCatalog.remIb8,
+        ModuleCatalog.remOb8,
+        ModuleCatalog.remNi2,
+        ModuleCatalog.remNo2,
+      ],
+    ),
   ];
+
+  /// Slot already holding the remote [module] (only one of each per chassis); null when free
+  /// or when [module] is not remote.
+  int? _mountedElsewhere(ChassisConfig chassis, ModuleDefinition module, int slot) {
+    if (!module.remote) return null;
+    final at = chassis.slotOf(module);
+    return at == null || at == slot ? null : at;
+  }
 
   void _install(int slot, ModuleDefinition module) {
     if ((slot == 0) != (module.category == ModuleCategory.cpu)) return;
+    final chassis = ref.read(programProvider).program.chassis;
+    final other = _mountedElsewhere(chassis, module, slot);
+    if (other != null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('${module.catalogNumber} já está montado no slot $other (só um de cada por chassi).'),
+          ),
+        );
+      return;
+    }
     ref.read(programProvider.notifier).setChassisSlot(slot, module);
   }
 
@@ -54,7 +85,8 @@ class _ChassisConfigViewState extends ConsumerState<ChassisConfigView> {
     final module = _module;
     final canInstall =
         module != null &&
-        (slot == 0) == (module.category == ModuleCategory.cpu);
+        (slot == 0) == (module.category == ModuleCategory.cpu) &&
+        _mountedElsewhere(chassis, module, slot) == null;
     final canRemove = slot > 0 && slotModule.category != ModuleCategory.empty;
     return Container(
       color: const Color(0xFFECEFF1),
@@ -62,6 +94,12 @@ class _ChassisConfigViewState extends ConsumerState<ChassisConfigView> {
         children: [
           _toolbar(chassis),
           const Divider(height: 1),
+          if (chassis.slotOf(ModuleCatalog.remIb8) != null ||
+              chassis.slotOf(ModuleCatalog.remOb8) != null ||
+              chassis.slotOf(ModuleCatalog.remNi2) != null ||
+              chassis.slotOf(ModuleCatalog.remNo2) != null ||
+              ref.watch(remoteIoProvider.select((s) => s.active)))
+            const _RemoteAdapterRow(),
           _Rack(
             chassis: chassis,
             selected: slot,
@@ -72,7 +110,7 @@ class _ChassisConfigViewState extends ConsumerState<ChassisConfigView> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SizedBox(width: 280, child: _catalog(slot)),
+                SizedBox(width: 280, child: _catalog(chassis, slot)),
                 const VerticalDivider(width: 1),
                 Expanded(
                   child: _details(
@@ -125,7 +163,7 @@ class _ChassisConfigViewState extends ConsumerState<ChassisConfigView> {
     ),
   );
 
-  Widget _catalog(int slot) => ListView(
+  Widget _catalog(ChassisConfig chassis, int slot) => ListView(
     children: [
       for (final (title, modules) in _groups) ...[
         Container(
@@ -144,7 +182,11 @@ class _ChassisConfigViewState extends ConsumerState<ChassisConfigView> {
               dense: true,
               selected: _module == m,
               title: Text(m.catalogNumber),
-              subtitle: Text(m.name),
+              subtitle: Text(
+                _mountedElsewhere(chassis, m, slot) == null
+                    ? m.name
+                    : '${m.name}\nJá montado no slot ${chassis.slotOf(m)}',
+              ),
               leading: Container(
                 width: 6,
                 height: 28,
@@ -189,6 +231,12 @@ class _ChassisConfigViewState extends ConsumerState<ChassisConfigView> {
           Text('${module.catalogNumber} - ${module.name}'),
           Text(module.description),
           Text('Endereços: ${_summary(module, slot)}'),
+          if (_mountedElsewhere(chassis, module, slot) != null)
+            Text(
+              'Já montado no slot ${chassis.slotOf(module)}: só um de cada tipo remoto por chassi.',
+              key: const ValueKey('chassis-remote-duplicate'),
+              style: const TextStyle(color: Colors.red),
+            ),
         ],
         const SizedBox(height: 16),
         Row(
@@ -426,6 +474,20 @@ class _SlotCard extends ConsumerWidget {
                       color: empty ? Colors.white54 : Colors.black87,
                     ),
                   ),
+                  if (module.remote)
+                    Container(
+                      key: ValueKey('chassis-remote-badge-$slot'),
+                      margin: const EdgeInsets.only(top: 2),
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF6A1B9A),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                      child: const Text(
+                        'REMOTO',
+                        style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                      ),
+                    ),
                   const SizedBox(height: 8),
                   if (slot == 0)
                     Wrap(
@@ -460,6 +522,95 @@ class _SlotCard extends ConsumerWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// "Adaptador remoto ESP32": port picker, connect/disconnect, status LED and CRC errors.
+/// Shown only while a remote module is mounted (or a link is still active), so classes that
+/// do not use the kit see no extra controls.
+class _RemoteAdapterRow extends ConsumerStatefulWidget {
+  const _RemoteAdapterRow();
+
+  @override
+  ConsumerState<_RemoteAdapterRow> createState() => _RemoteAdapterRowState();
+}
+
+class _RemoteAdapterRowState extends ConsumerState<_RemoteAdapterRow> {
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() {
+      if (mounted) ref.read(remoteIoProvider.notifier).refreshPorts();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(remoteIoProvider);
+    final controller = ref.read(remoteIoProvider.notifier);
+    final (text, color) = switch (state.status) {
+      RemoteIoStatus.disconnected => ('Desconectado', Colors.grey),
+      RemoteIoStatus.connecting => ('Conectando…', Colors.amber),
+      RemoteIoStatus.connected => ('Conectado · ${state.framesPerSecond} quadros/s', Colors.green),
+      RemoteIoStatus.fault => ('⚠ Sem comunicação', Colors.red),
+    };
+    return Container(
+      key: const ValueKey('remote-adapter-row'),
+      color: const Color(0xFFE1BEE7),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 10,
+        children: [
+          const Text('Adaptador remoto ESP32', style: TextStyle(fontWeight: FontWeight.bold)),
+          DropdownButton<String>(
+            key: const ValueKey('remote-port'),
+            value: state.ports.contains(state.selectedPort) ? state.selectedPort : null,
+            hint: const Text('Porta serial'),
+            items: [for (final p in state.ports) DropdownMenuItem(value: p, child: Text(p))],
+            onChanged: state.active ? null : (p) => p == null ? null : controller.selectPort(p),
+          ),
+          IconButton(
+            key: const ValueKey('remote-refresh'),
+            tooltip: 'Atualizar portas',
+            icon: const Icon(Icons.refresh),
+            onPressed: state.active ? null : controller.refreshPorts,
+          ),
+          state.active
+              ? OutlinedButton(
+                  key: const ValueKey('remote-disconnect'),
+                  onPressed: controller.disconnect,
+                  child: const Text('Desconectar'),
+                )
+              : FilledButton(
+                  key: const ValueKey('remote-connect'),
+                  onPressed: state.selectedPort == null ? null : controller.connect,
+                  child: const Text('Conectar'),
+                ),
+          Container(
+            key: const ValueKey('remote-led'),
+            width: 12,
+            height: 12,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: color,
+              boxShadow: state.status == RemoteIoStatus.disconnected ? null : [BoxShadow(color: color, blurRadius: 4)],
+            ),
+          ),
+          Text(text, key: const ValueKey('remote-status')),
+          Text('Erros CRC: ${state.crcErrors}', key: const ValueKey('remote-crc')),
+          if (state.lastError != null && state.status != RemoteIoStatus.connected) ...[
+              Flexible(
+              child: Text(
+                state.lastError!,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.black54, fontSize: 12),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

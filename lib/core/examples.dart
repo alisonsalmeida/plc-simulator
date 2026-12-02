@@ -523,5 +523,57 @@ final ladderExamples = <LadderExample>[
       symbols: const {'I:0/0': 'S1_CARREGA', 'I:0/1': 'S2_DESCARREGA'},
     ),
   ),
+  LadderExample(
+    name: 'E/S remota ESP32 – teste do kit',
+    momentaryInputs: const {},
+    program: Program(
+      [
+        Rung([Xic('I:3/0'), Ote('O:4/0')], title: 'BOTÕES E LEDS', comment: 'Botão 1 acende o LED 1.'),
+        Rung([Xic('I:3/1'), Ote('O:4/1')], comment: 'Botão 2 acende o LED 2.'),
+        Rung([Xic('I:3/2'), Ote('O:4/2')], comment: 'Botão 3 acende o LED 3.'),
+        Rung([Xic('I:3/3'), Ote('O:4/3')], comment: 'Botão 4 acende o LED 4.'),
+        Rung(
+          [
+            Branch([
+              [Xic('I:3/2')],
+              [Xic('O:4/4')],
+            ]),
+            Xio('I:3/3'),
+            Ote('O:4/4'),
+          ],
+          title: 'PARTIDA COM SELO',
+          comment: 'Botão 3 liga o relé; o contato de selo o mantém ligado.\nBotão 4 (lógica NF, como em aula) desliga.',
+        ),
+        Rung(
+          [Mov('I:5.0', 'O:6.0')],
+          title: 'ANALÓGICO',
+          comment: 'O potenciômetro (I:5.0) comanda a saída analógica 0 a 3,3 V (O:6.0).',
+        ),
+        Rung(
+          [Geq('I:5.0', '16384'), Ote('O:4/5')],
+          comment: 'Potenciômetro na metade da escala ou mais: acende o LED de alarme.',
+        ),
+      ],
+      chassis: ChassisConfig.defaultConfig()
+          .setSlot(3, ModuleCatalog.remIb8)
+          .setSlot(4, ModuleCatalog.remOb8)
+          .setSlot(5, ModuleCatalog.remNi2)
+          .setSlot(6, ModuleCatalog.remNo2),
+      symbols: const {
+        'I:3/0': 'B1',
+        'I:3/1': 'B2',
+        'I:3/2': 'B3_LIGA',
+        'I:3/3': 'B4_DESLIGA',
+        'I:5.0': 'POT',
+        'O:4/0': 'LED1',
+        'O:4/1': 'LED2',
+        'O:4/2': 'LED3',
+        'O:4/3': 'LED4',
+        'O:4/4': 'RELE',
+        'O:4/5': 'LED_ALARME',
+        'O:6.0': 'SAIDA_ANALOGICA',
+      },
+    ),
+  ),
   LadderExample(name: 'Novo programa', program: const Program([])),
 ];

@@ -6,6 +6,8 @@
 - [x] Editor: let the user drag the side dividers (left project tree / right I/O panel widths are fixed today) and collapse the left panel
 - [x] Editor: the ladder / Data Table divider drags too slowly and does not follow the mouse
 - [x] App startup opens a ready-made example project with analog modules; it must open blank, or with the last change autosaved (app data folder)
+- [ ] Remote I/O over USB serial with an ESP32: separate remote modules (REM-IB8 digital in, REM-OB8 digital out, REM-NI2 analog in, REM-NO2 analog out), each in its own slot and addressed like any slot (I:/O:), at most one of each type per chassis, all served by one ESP32 adapter connection configured on the chassis; no new instructions; analog output is a plain analog value (no PWM); fixed ESP32 firmware with a configurable io_mapping.h (point -> GPIO); spec in docs/remote-io-spec.md; phases 1-3 and 5 done, bench test with a real ESP32 pending; for CLP II project 2 (needed before 05/01/2027)
+- [ ] SCP instruction (Scale with Parameters: input min/max, scaled min/max, linear, no clamping, INT and REAL), for CLP II project 2 (needed before 05/01/2027)
 - [x] Set 1: R6 Control data file, Shift Registers (BSL, BSR) and FIFO/LIFO queues (FFL, FFU, LFL, LFU)
 - [x] Fix editor exceptions: Scrollbar unattached ScrollController in LadderView
 - [x] Modular I/O and chassis hardware configuration (RSLogix-style IO Configuration tab/window: customizable chassis/rack with slots for CPU, digital input, digital output, analog input/output, and communication modules with visual assembly view of the physical PLC rack)

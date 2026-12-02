@@ -1,0 +1,12 @@
+# Remote I/O adapter defaults (generated sdkconfig* files are not versioned).
+# Task watchdog: the I/O task feeds it every loop (<= ~12 ms); 2 s is generous.
+CONFIG_ESP_TASK_WDT_EN=y
+CONFIG_ESP_TASK_WDT_INIT=y
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=2
+CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU0=y
+CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU1=y
+# UART0 carries the binary protocol: keep the second-stage bootloader quiet.
+# (The ROM boot banner cannot be disabled; the parser resyncs on 0xA5.)
+CONFIG_BOOTLOADER_LOG_LEVEL_NONE=y
+# DevKit V1 has 4 MB flash.
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y

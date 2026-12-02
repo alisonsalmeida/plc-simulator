@@ -1,0 +1,179 @@
+{
+  "protocol": "remote-io v1",
+  "generated_by": "firmware/remote-io/tools/gen_vectors.py",
+  "crc": "CRC-8/SMBUS over bytes after sync and before CRC",
+  "vectors": [
+    {
+      "name": "out_all_zero",
+      "direction": "host_to_esp32",
+      "fields": {
+        "seq": 0,
+        "do_bits": 0,
+        "ao0": 0,
+        "ao1": 0
+      },
+      "bytes": "a500000000000000"
+    },
+    {
+      "name": "out_do_all_on",
+      "direction": "host_to_esp32",
+      "fields": {
+        "seq": 1,
+        "do_bits": 255,
+        "ao0": 0,
+        "ao1": 0
+      },
+      "bytes": "a501ff0000000010"
+    },
+    {
+      "name": "out_do_pattern",
+      "direction": "host_to_esp32",
+      "fields": {
+        "seq": 2,
+        "do_bits": 165,
+        "ao0": 0,
+        "ao1": 0
+      },
+      "bytes": "a502a5000000004c"
+    },
+    {
+      "name": "out_ao_full_scale",
+      "direction": "host_to_esp32",
+      "fields": {
+        "seq": 3,
+        "do_bits": 0,
+        "ao0": 32767,
+        "ao1": 32767
+      },
+      "bytes": "a50300ff7fff7f27"
+    },
+    {
+      "name": "out_ao_mid_scale",
+      "direction": "host_to_esp32",
+      "fields": {
+        "seq": 4,
+        "do_bits": 1,
+        "ao0": 16384,
+        "ao1": 8192
+      },
+      "bytes": "a5040100400020a0"
+    },
+    {
+      "name": "out_ao_negative",
+      "direction": "host_to_esp32",
+      "fields": {
+        "seq": 5,
+        "do_bits": 128,
+        "ao0": -1,
+        "ao1": -32768
+      },
+      "bytes": "a50580ffff008069"
+    },
+    {
+      "name": "out_seq_wrap",
+      "direction": "host_to_esp32",
+      "fields": {
+        "seq": 255,
+        "do_bits": 15,
+        "ao0": 1000,
+        "ao1": 2000
+      },
+      "bytes": "a5ff0fe803d00759"
+    },
+    {
+      "name": "out_payload_has_sync",
+      "direction": "host_to_esp32",
+      "fields": {
+        "seq": 165,
+        "do_bits": 165,
+        "ao0": 165,
+        "ao1": 23205
+      },
+      "bytes": "a5a5a5a500a55a2d"
+    },
+    {
+      "name": "in_all_zero",
+      "direction": "esp32_to_host",
+      "fields": {
+        "seq": 0,
+        "di_bits": 0,
+        "ai0": 0,
+        "ai1": 0,
+        "status": 0
+      },
+      "bytes": "5a0000000000000000"
+    },
+    {
+      "name": "in_full_scale",
+      "direction": "esp32_to_host",
+      "fields": {
+        "seq": 1,
+        "di_bits": 255,
+        "ai0": 32767,
+        "ai1": 32767,
+        "status": 0
+      },
+      "bytes": "5a01ffff7fff7f00e3"
+    },
+    {
+      "name": "in_di_pattern",
+      "direction": "esp32_to_host",
+      "fields": {
+        "seq": 2,
+        "di_bits": 90,
+        "ai0": 0,
+        "ai1": 0,
+        "status": 0
+      },
+      "bytes": "5a025a00000000004c"
+    },
+    {
+      "name": "in_ai_mid",
+      "direction": "esp32_to_host",
+      "fields": {
+        "seq": 3,
+        "di_bits": 0,
+        "ai0": 16384,
+        "ai1": 4096,
+        "status": 0
+      },
+      "bytes": "5a03000040001000aa"
+    },
+    {
+      "name": "in_status_wdt",
+      "direction": "esp32_to_host",
+      "fields": {
+        "seq": 4,
+        "di_bits": 1,
+        "ai0": 100,
+        "ai1": 200,
+        "status": 1
+      },
+      "bytes": "5a04016400c80001a4"
+    },
+    {
+      "name": "in_status_crc",
+      "direction": "esp32_to_host",
+      "fields": {
+        "seq": 255,
+        "di_bits": 128,
+        "ai0": 300,
+        "ai1": 400,
+        "status": 2
+      },
+      "bytes": "5aff802c01900102fe"
+    },
+    {
+      "name": "in_status_both",
+      "direction": "esp32_to_host",
+      "fields": {
+        "seq": 7,
+        "di_bits": 195,
+        "ai0": 32767,
+        "ai1": 1,
+        "status": 3
+      },
+      "bytes": "5a07c3ff7f01000349"
+    }
+  ]
+}
