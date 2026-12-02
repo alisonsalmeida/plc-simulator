@@ -15,6 +15,18 @@ class ProjectTreeController extends Notifier<ProjectTreeState> {
         .clamp(EditorLayoutLimits.treeMin, EditorLayoutLimits.treeMax)
         .toDouble(),
   );
+  /// Grows the tree by [dx] pixels relative to the CURRENT stored width (several drag events
+  /// per frame never drop deltas). [maxAllowed] is the dynamic cap that keeps the ladder at its
+  /// minimum; the clamped result is stored so dragging back has no dead zone.
+  void resizeBy(double dx, double maxAllowed) {
+    var max = EditorLayoutLimits.treeMax < maxAllowed
+        ? EditorLayoutLimits.treeMax
+        : maxAllowed;
+    if (max < EditorLayoutLimits.treeMin) max = EditorLayoutLimits.treeMin;
+    final base = state.width.clamp(EditorLayoutLimits.treeMin, max).toDouble();
+    setWidth(base + dx > max ? max : base + dx);
+  }
+
   void resetWidth() => setWidth(EditorLayoutLimits.treeDefault);
 }
 
