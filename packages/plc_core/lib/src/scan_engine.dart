@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'address.dart';
+import 'incomplete.dart';
 import 'memory.dart';
 import 'program.dart';
 
@@ -73,7 +74,11 @@ class ScanEngine {
 
   /// Called on the transition to RUN: clears non-retentive bits (OTE, TON, TOF), loads
   /// every PRE, arms the first scan. RTO and counters keep their data.
+  ///
+  /// Throws [StateError] with the [runRefusal] message when the program has instructions
+  /// with unassigned operands.
   void prescan() {
+    _requireComplete();
     for (final rung in program.rungs) {
       _prescan(rung.elements);
     }
@@ -83,6 +88,11 @@ class ScanEngine {
       }
     }
     _firstScan = true;
+  }
+
+  void _requireComplete() {
+    final refusal = runRefusal(program);
+    if (refusal != null) throw StateError(refusal);
   }
 
   int get _digitalInputElement =>
@@ -100,6 +110,7 @@ class ScanEngine {
 
   /// One scan. [elapsed] is the time since the previous scan; it drives the timers.
   ScanTrace scan({Duration elapsed = Duration.zero}) {
+    _requireComplete();
     memory.setWord(BitFile.input, _digitalInputElement, inputImage);
     final inSlot = program.ioMapping.analogInputSlot;
     for (var ch = 0; ch < analogInputChannels; ch++) {
@@ -238,6 +249,8 @@ class ScanEngine {
         WordInstruction() => _move(e, power),
         CompareInstruction() => power && e.holds(_value),
         Lim() => power && e.holds(_value),
+        // Unreachable: prescan and scan refuse a program that holds one.
+        IncompleteInstruction() => throw StateError(runRefusal(program) ?? 'Incomplete instruction'),
       };
       if (e is Instruction) trace.add(power);
     }

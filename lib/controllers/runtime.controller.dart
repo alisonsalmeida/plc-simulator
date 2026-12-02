@@ -32,8 +32,17 @@ class RuntimeController extends Notifier<RuntimeState> {
     return _service.current;
   }
 
-  void run() => _service.run();
-  void step() => _service.step();
+  /// Both return why the program cannot run (unassigned operands), or null when it does.
+  String? run() {
+    _service.run();
+    return _service.current.notice;
+  }
+
+  String? step() {
+    _service.step();
+    return _service.current.notice;
+  }
+
   void stop() => _service.stop();
   void setInput(int bit, bool value) => _service.setInput(bit, value);
   void setBit(BitAddress address, bool value) => _service.setBit(address, value);

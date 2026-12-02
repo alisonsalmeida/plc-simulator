@@ -33,9 +33,18 @@ class InstructionInput {
   final bool delete;
 }
 
+/// Receives what the dialog held when it was closed, however it was closed (OK, Cancelar, Esc
+/// or a tap outside). A caller that inserts the instruction anyway reads it after the dialog
+/// returns: whatever was not filled in becomes `?`.
+class InstructionDraft {
+  /// The raw, unvalidated field texts; null until the dialog has closed.
+  InstructionInput? input;
+}
+
 /// Asks for the address (validated), optional symbol and, for timers and counters, the
 /// time base and preset of an instruction.
-/// Returns null when cancelled; [canDelete] adds the "Excluir" button.
+/// Returns null when cancelled (the fields are then in [draft], if given); [canDelete] adds
+/// the "Excluir" button.
 Future<InstructionInput?> showInstructionDialog(
   BuildContext context, {
   required String mnemonic,
@@ -49,6 +58,7 @@ Future<InstructionInput?> showInstructionDialog(
   String offset = '',
   bool canDelete = false,
   ChassisConfig? chassis,
+  InstructionDraft? draft,
 }) =>
     showDialog<InstructionInput>(
       context: context,
@@ -64,6 +74,7 @@ Future<InstructionInput?> showInstructionDialog(
         offset: offset,
         canDelete: canDelete,
         chassis: chassis,
+        draft: draft,
       ),
     );
 
@@ -80,6 +91,7 @@ class _InstructionDialog extends StatefulWidget {
     required this.offset,
     required this.canDelete,
     this.chassis,
+    this.draft,
   });
 
   final String mnemonic;
@@ -95,6 +107,9 @@ class _InstructionDialog extends StatefulWidget {
 
   /// When set, I/O addresses are checked live against the mounted modules.
   final ChassisConfig? chassis;
+
+  /// Filled with the raw field texts when the dialog closes.
+  final InstructionDraft? draft;
 
   @override
   State<_InstructionDialog> createState() => _InstructionDialogState();
@@ -170,6 +185,21 @@ class _InstructionDialogState extends State<_InstructionDialog> {
     _symbol.dispose();
     _description.dispose();
     super.dispose();
+  }
+
+  /// The raw field texts as they are now; the preset is clamped to what the instruction accepts.
+  InstructionInput _draft() {
+    final typed = int.tryParse(_preset.text.trim()) ?? 0;
+    return InstructionInput(
+      address: _hasNoOperand ? '' : _address.text.trim(),
+      symbol: _symbol.text.trim(),
+      description: _description.text.trim(),
+      timeBase: _timeBase,
+      preset: _isArray ? typed.clamp(1, 128) : typed.clamp(0, maxPreset),
+      source: _source.text.trim(),
+      mask: _mask.text.trim(),
+      offset: _offset.text.trim(),
+    );
   }
 
   void _submit() {
@@ -303,7 +333,11 @@ class _InstructionDialogState extends State<_InstructionDialog> {
       );
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) widget.draft?.input = _draft();
+      },
+      child: AlertDialog(
         title: Text('Instrução ${widget.mnemonic}'),
         content: SizedBox(width: 400, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           // Fields in the order RSLogix shows them.
@@ -358,5 +392,5 @@ class _InstructionDialogState extends State<_InstructionDialog> {
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
           FilledButton(onPressed: _chassisError == null ? _submit : null, child: const Text('OK')),
         ],
-      );
+      ));
 }

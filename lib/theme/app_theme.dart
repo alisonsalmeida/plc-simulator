@@ -16,6 +16,9 @@ abstract final class LadderStyle {
   static const commentBand = Color(0xFFFFFF99);
   static const selection = Color(0xFF000000);
 
+  /// The `?` of an operand without address and the rung error marker.
+  static const unassigned = Color(0xFFD00000);
+
   static const text = TextStyle(
     fontFamily: 'Arial',
     fontFamilyFallback: ['Liberation Sans', 'Helvetica', 'Tahoma', 'Roboto'],

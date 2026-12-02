@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../controllers/program.controller.dart';
 import '../../../controllers/runtime.controller.dart';
 import '../../../models/runtime_state.model.dart';
+import '../../../theme/app_theme.dart';
 import 'app_menu_bar.dart' show desktopBorder, desktopGray;
 
 /// Classic Windows status bar at the bottom of the editor.
@@ -14,6 +15,7 @@ class StatusBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(runtimeProvider.select((s) => s.mode));
     final forces = ref.watch(runtimeProvider.select((s) => s.forces.length));
+    final notice = ref.watch(runtimeProvider.select((s) => s.notice));
     final rung = ref.watch(programProvider.select((s) => s.selectedRung));
     final running = mode == RuntimeMode.run;
     return Container(
@@ -24,9 +26,12 @@ class StatusBar extends ConsumerWidget {
         children: [
           Expanded(
             child: _panel(
-              rung == null
-                  ? 'Para Ajuda, pressione F1'
-                  : 'Linha $rung selecionada',
+              notice ??
+                  (rung == null
+                      ? 'Para Ajuda, pressione F1'
+                      : 'Linha $rung selecionada'),
+              color: notice == null ? Colors.black : LadderStyle.unassigned,
+              bold: notice != null,
             ),
           ),
           _panel('Scan: 10 ms', width: 100),
