@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:plc_core/plc_core.dart';
 
 import '../../../controllers/data_table.controller.dart';
 import '../../../controllers/find_replace.controller.dart';
@@ -90,7 +89,7 @@ class AppMenuBar extends ConsumerWidget {
                     style: compact,
                     onPressed: () => ref
                         .read(programProvider.notifier)
-                        .loadProgram(const Program([])),
+                        .newProgram(),
                     child: const Text('Novo'),
                   ),
                   MenuItemButton(

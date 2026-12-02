@@ -29,7 +29,7 @@ class ProjectTree extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final width = ref.watch(projectTreeProvider.select((s) => s.width));
     final name = ref
-        .watch(programProvider.select((s) => s.example.name))
+        .watch(programProvider.select((s) => s.example?.name ?? 'Novo programa'))
         .toUpperCase();
     final subroutines = ref.watch(
       programProvider.select((s) => s.program.subroutines.keys.toList()..sort()),

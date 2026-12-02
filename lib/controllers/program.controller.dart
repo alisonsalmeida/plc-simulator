@@ -3,12 +3,27 @@ import 'package:plc_core/plc_core.dart';
 
 import '../core/examples.dart';
 import '../models/program_state.model.dart';
+import 'autosave.controller.dart';
 
 /// Holds the examples, the program shown in the editor and the selected rung. Edits go
 /// through `ElementEditController` and `RungEditController`, which call [replaceProgram].
 class ProgramController extends Notifier<ProgramState> {
   @override
-  ProgramState build() => ProgramState(examples: ladderExamples);
+  ProgramState build() {
+    final restored = ref.read(restoredProgramProvider);
+    return ProgramState(
+      examples: ladderExamples,
+      program: restored,
+      restored: restored != null,
+    );
+  }
+
+  /// Starts a blank project (no rungs, CPU-only rack), like the first launch without an
+  /// autosave. The runtime restarts in STOP with clean data.
+  void newProgram() => state = ProgramState(
+        examples: state.examples,
+        loadCount: state.loadCount + 1,
+      );
 
   /// Loads a copy of the example at [index] as the current program (no rung selected).
   void select(int index) => state = ProgramState(examples: state.examples, selected: index);

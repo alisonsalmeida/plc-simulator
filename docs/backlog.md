@@ -4,6 +4,7 @@
 
 - [x] Editor: let the user drag the side dividers (left project tree / right I/O panel widths are fixed today) and collapse the left panel
 - [x] Editor: the ladder / Data Table divider drags too slowly and does not follow the mouse
+- [x] App startup opens a ready-made example project with analog modules; it must open blank, or with the last change autosaved (app data folder)
 - [x] Set 1: R6 Control data file, Shift Registers (BSL, BSR) and FIFO/LIFO queues (FFL, FFU, LFL, LFU)
 - [x] Fix editor exceptions: Scrollbar unattached ScrollController in LadderView
 - [x] Modular I/O and chassis hardware configuration (RSLogix-style IO Configuration tab/window: customizable chassis/rack with slots for CPU, digital input, digital output, analog input/output, and communication modules with visual assembly view of the physical PLC rack)

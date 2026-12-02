@@ -207,6 +207,16 @@ class ChassisConfig {
     ],
   );
 
+  /// Blank rack for a new project: a 10-slot chassis with only the EMU-1400 CPU in slot 0.
+  /// Unlike [standard] (the baseline for old files without a chassis), no analog module is mounted.
+  factory ChassisConfig.blank() => ChassisConfig(
+        type: ChassisType.a10,
+        slots: List.unmodifiable([
+          ModuleCatalog.emu1400,
+          for (var i = 1; i < ChassisType.a10.slotCount; i++) ModuleCatalog.empty,
+        ]),
+      );
+
   /// 10-slot chassis: EMU-1400 in slot 0, 1746-NI4 in slot 1, 1746-NO2 in slot 2.
   factory ChassisConfig.defaultConfig() => standard;
 

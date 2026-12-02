@@ -20,8 +20,14 @@ void main() {
     ); // room for the tree, menu bar row and I/O panel
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    container.read(programProvider.notifier).select(0);
     await tester.pumpWidget(
-      const ProviderScope(child: MaterialApp(home: EditorPage())),
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: EditorPage()),
+      ),
     );
     await tester.pump();
     for (final label in [
@@ -225,5 +231,16 @@ void main() {
         ['I:0/0', 'I:0/1', 'I:0/5', 'O:0/0'],
       );
     });
+  });
+
+  testWidgets('blank startup shows no analog modules and does not crash', (tester) async {
+    tester.view.physicalSize = const Size(1800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const ProviderScope(child: MaterialApp(home: EditorPage())));
+    await tester.pump();
+    expect(find.text('END'), findsOneWidget);
+    expect(find.textContaining('Entradas analógicas'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 }
