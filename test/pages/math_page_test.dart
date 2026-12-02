@@ -57,7 +57,7 @@ void main() {
       expect(find.text('Rate [/10000]'), findsOneWidget);
       await tester.tap(find.text('Compute/Math'));
       await tester.pump();
-      for (final m in ['ADD', 'SUB', 'MUL', 'DIV', 'NEG', 'SQR', 'SCL']) {
+      for (final m in ['ADD', 'SUB', 'MUL', 'DIV', 'NEG', 'SQR', 'SCL', 'SCP']) {
         expect(find.byTooltip(RegExp('^$m')), findsOneWidget, reason: m);
       }
       expect(tester.takeException(), isNull);
@@ -125,5 +125,54 @@ void main() {
       ),
       isA<Scl>(),
     );
+  });
+
+  testWidgets('SCP dialog asks the six operands', (tester) async {
+    InstructionInput? result;
+    await openDialog(tester, 'SCP', (r) => result = r);
+    for (final label in ['Entrada', 'Entrada mínima', 'Entrada máxima', 'Escalado mínimo', 'Escalado máximo', 'Saída']) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'I:1.0');
+    await tester.enterText(fields.at(1), '0');
+    await tester.enterText(fields.at(2), '32767');
+    await tester.enterText(fields.at(3), '0');
+    await tester.enterText(fields.at(4), '100.0');
+    await tester.enterText(fields.at(5), 'N7:0');
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(
+      (result?.source, result?.mask, result?.offset, result?.extra, result?.extra2, result?.address),
+      ('I:1.0', '0', '32767', '0', '100.0', 'N7:0'),
+    );
+    expect(
+      Instruction.create(
+        'SCP',
+        result!.address,
+        source: result!.source,
+        mask: result!.mask,
+        offset: result!.offset,
+        extra: result!.extra,
+        extra2: result!.extra2,
+      ),
+      isA<Scp>(),
+    );
+  });
+
+  testWidgets('SCP dialog rejects an invalid scaled maximum', (tester) async {
+    InstructionInput? result;
+    await openDialog(tester, 'SCP', (r) => result = r);
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'N7:0');
+    await tester.enterText(fields.at(1), '0');
+    await tester.enterText(fields.at(2), '10');
+    await tester.enterText(fields.at(3), '0');
+    await tester.enterText(fields.at(4), 'zz');
+    await tester.enterText(fields.at(5), 'N7:1');
+    await tester.tap(find.text('OK'));
+    await tester.pump();
+    expect(result, isNull);
+    expect(find.text('Endereço ou valor inválido'), findsOneWidget);
   });
 }

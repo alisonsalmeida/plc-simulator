@@ -84,7 +84,7 @@ class ElementEditController extends Notifier<void> {
   }
 
   /// Keeps the instruction's mnemonic and changes its [address]; [timeBase] and [preset]
-  /// apply to timers and counters, [source] and [mask] to MOV and MVM, [offset] to SCL.
+  /// apply to timers and counters, [source] and [mask] to MOV and MVM, [offset] to SCL and SCP, [extra] and [extra2] to SCP.
   void updateInstruction(
     int rung,
     List<int> path,
@@ -94,6 +94,8 @@ class ElementEditController extends Notifier<void> {
     String source = '',
     String mask = '',
     String offset = '',
+    String extra = '',
+    String extra2 = '',
   }) =>
       _edit(rung, (r) {
         final old = elementAt(r, path) as Instruction;
@@ -108,6 +110,8 @@ class ElementEditController extends Notifier<void> {
             source: source,
             mask: mask,
             offset: offset,
+            extra: extra,
+            extra2: extra2,
           ),
         );
       });

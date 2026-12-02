@@ -541,6 +541,15 @@ class ScanEngine {
         result = sqrt(x.abs()).round();
       case Scl(:final source, :final rate, :final offset):
         result = _roundedDiv(v(source) * v(rate) + v(offset) * 10000, 10000);
+      case Scp(:final input, :final inMin, :final inMax, :final scaledMin, :final scaledMax):
+        final d = v(inMax) - v(inMin);
+        if (d == 0) {
+          result = 32767;
+          overflow = true;
+        } else {
+          // Rounded once, as the exact quotient: round((in - inMin) * span / d + scaledMin).
+          result = _roundedDiv((v(input) - v(inMin)) * (v(scaledMax) - v(scaledMin)) + v(scaledMin) * d, d);
+        }
       case Mod(:final sourceA, :final sourceB):
         final b = v(sourceB);
         if (b == 0) {
@@ -585,9 +594,14 @@ class ScanEngine {
       Neg(:final source) => -r(source),
       Sqr(:final source) => sqrt(r(source).abs()),
       Scl(:final source, :final rate, :final offset) => r(source) * r(rate) / 10000 + r(offset),
+      Scp(:final input, :final inMin, :final inMax, :final scaledMin, :final scaledMax) =>
+        (r(input) - r(inMin)) * (r(scaledMax) - r(scaledMin)) / (r(inMax) - r(inMin)) + r(scaledMin),
     };
     final carry = m is Sqr && r(m.source) < 0;
-    final overflow = result.isNaN || result.isInfinite;
+    // SCP also flags an integer destination that the result does not fit.
+    final overflow = result.isNaN ||
+        result.isInfinite ||
+        (m is Scp && m.dest.file != BitFile.float && (result.roundToDouble() > 32767 || result.roundToDouble() < -32768));
     if (m.dest.file == BitFile.float) {
       memory.writeFloat(m.dest, result);
     } else {

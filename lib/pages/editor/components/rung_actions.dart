@@ -36,6 +36,8 @@ class RungActions {
         source: input.source,
         mask: input.mask,
         offset: input.offset,
+        extra: input.extra,
+        extra2: input.extra2,
         dropInvalid: confirmed == null,
       );
     } on FormatException {
@@ -118,6 +120,7 @@ class RungActions {
         Mov(:final source) || Mvm(:final source) || Swp(:final source) || Tod(:final source) || Frd(:final source) => source.format(),
         BinaryMathInstruction(:final sourceA) || BinaryLogicInstruction(:final sourceA) => sourceA.format(),
         UnaryMathInstruction(:final source) || Scl(:final source) || Not(:final source) => source.format(),
+        Scp(:final input) => input.format(),
         CompareInstruction(:final sourceB) => sourceB.format(),
         Lim(:final low) => low.format(),
         BitShiftInstruction(:final bit) => bit.toString(),
@@ -137,12 +140,24 @@ class RungActions {
         ShiftInstruction(:final control) => control.toString(),
         BinaryMathInstruction(:final sourceB) || BinaryLogicInstruction(:final sourceB) => sourceB.format(),
         Scl(:final rate) => rate.format(),
+        Scp(:final inMin) => inMin.format(),
         _ => '',
       },
       offset: switch (ins) {
         IncompleteInstruction(:final operands) => operands[OperandField.offset] ?? '',
         Scl(:final offset) => offset.format(),
+        Scp(:final inMax) => inMax.format(),
         SequencerInstruction(:final control) || FileControlInstruction(:final control) => control.toString(),
+        _ => '',
+      },
+      extra: switch (ins) {
+        IncompleteInstruction(:final operands) => operands[OperandField.extra] ?? '',
+        Scp(:final scaledMin) => scaledMin.format(),
+        _ => '',
+      },
+      extra2: switch (ins) {
+        IncompleteInstruction(:final operands) => operands[OperandField.extra2] ?? '',
+        Scp(:final scaledMax) => scaledMax.format(),
         _ => '',
       },
       canDelete: true,
@@ -162,6 +177,8 @@ class RungActions {
       source: input.source,
       mask: input.mask,
       offset: input.offset,
+      extra: input.extra,
+      extra2: input.extra2,
     );
     final names = ref.read(rungEditProvider.notifier);
     names.setSymbol(input.address, input.symbol);

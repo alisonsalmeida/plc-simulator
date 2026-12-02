@@ -40,6 +40,7 @@ abstract final class LadderAssets {
     'NEG': 'assets/ladder/neg.svg',
     'SQR': 'assets/ladder/sqr.svg',
     'SCL': 'assets/ladder/scl.svg',
+    'SCP': 'assets/ladder/scp.svg',
     'AND': 'assets/ladder/and.svg',
     'OR': 'assets/ladder/or.svg',
     'XOR': 'assets/ladder/xor.svg',

@@ -6,7 +6,7 @@ import 'program.dart';
 const unassignedOperand = '?';
 
 /// The [Instruction.create] argument an operand travels in.
-enum OperandField { address, source, mask, offset }
+enum OperandField { address, source, mask, offset, extra, extra2 }
 
 /// What an operand must parse as to count as assigned.
 enum OperandKind { bit, element, timer, counter, control, word, operand, mask, label, subroutine }
@@ -45,6 +45,8 @@ const _addr = OperandField.address;
 const _src = OperandField.source;
 const _mask = OperandField.mask;
 const _off = OperandField.offset;
+const _ex = OperandField.extra;
+const _ex2 = OperandField.extra2;
 
 /// The operands of the instruction [mnemonic], in the order RSLogix shows them; empty for
 /// instructions without operands (MCR, TND, SBR, RET) and for unknown mnemonics.
@@ -88,6 +90,14 @@ List<OperandSlot> operandSlots(String mnemonic) {
         OperandSlot('Rate [/10000]', _mask, OperandKind.operand),
         OperandSlot('Offset', _off, OperandKind.operand),
         OperandSlot('Dest', _addr, OperandKind.word),
+      ],
+    'SCP' => const [
+        OperandSlot('Input', _src, OperandKind.operand),
+        OperandSlot('Input Min', _mask, OperandKind.operand),
+        OperandSlot('Input Max', _off, OperandKind.operand),
+        OperandSlot('Scaled Min', _ex, OperandKind.operand),
+        OperandSlot('Scaled Max', _ex2, OperandKind.operand),
+        OperandSlot('Output', _addr, OperandKind.word),
       ],
     'BSL' || 'BSR' => const [
         OperandSlot('File', _addr, OperandKind.word),
@@ -165,6 +175,8 @@ Instruction createPartial(
   String source = '',
   String mask = '',
   String offset = '',
+  String extra = '',
+  String extra2 = '',
   bool dropInvalid = false,
 }) {
   final texts = {
@@ -172,6 +184,8 @@ Instruction createPartial(
     OperandField.source: source,
     OperandField.mask: mask,
     OperandField.offset: offset,
+    OperandField.extra: extra,
+    OperandField.extra2: extra2,
   };
   final values = <OperandField, String>{};
   var blank = false;
@@ -197,6 +211,8 @@ Instruction createPartial(
       source: values[OperandField.source] ?? source,
       mask: values[OperandField.mask] ?? mask,
       offset: values[OperandField.offset] ?? offset,
+      extra: values[OperandField.extra] ?? extra,
+      extra2: values[OperandField.extra2] ?? extra2,
     );
   }
   return IncompleteInstruction(canonicalMnemonic(mnemonic), values, timeBase, preset);

@@ -119,6 +119,12 @@ Map<String, Object?> _instructionToJson(Instruction i) {
       json['source'] = source.toString();
       json['mask'] = rate.toString();
       json['offset'] = offset.toString();
+    case Scp(:final input, :final inMin, :final inMax, :final scaledMin, :final scaledMax):
+      json['source'] = input.toString();
+      json['mask'] = inMin.toString();
+      json['offset'] = inMax.toString();
+      json['extra'] = scaledMin.toString();
+      json['extra2'] = scaledMax.toString();
     case CompareInstruction(:final sourceB):
       json['source'] = sourceB.toString();
     case Lim(:final low, :final high):
@@ -229,13 +235,15 @@ RungElement _elementFromJson(Map<String, Object?> json, String where) {
     final source = _string(json, 'source', where, optional: true);
     final mask = _string(json, 'mask', where, optional: true);
     final offset = _string(json, 'offset', where, optional: true);
+    final extra = _string(json, 'extra', where, optional: true);
+    final extra2 = _string(json, 'extra2', where, optional: true);
     final timeBase = _timeBase(json, where);
     final preset = _preset(json, where);
     // A `?` marks an unassigned operand; without one the instruction is built as always.
-    if ([address, source, mask, offset].contains(unassignedOperand)) {
-      return createPartial(op, address, timeBase: timeBase, preset: preset, source: source, mask: mask, offset: offset);
+    if ([address, source, mask, offset, extra, extra2].contains(unassignedOperand)) {
+      return createPartial(op, address, timeBase: timeBase, preset: preset, source: source, mask: mask, offset: offset, extra: extra, extra2: extra2);
     }
-    return Instruction.create(op, address, timeBase: timeBase, preset: preset, source: source, mask: mask, offset: offset);
+    return Instruction.create(op, address, timeBase: timeBase, preset: preset, source: source, mask: mask, offset: offset, extra: extra, extra2: extra2);
   } on FormatException catch (e) {
     throw FormatException('$where ($op): ${e.message}${_source(e)}');
   } on ArgumentError catch (e) {

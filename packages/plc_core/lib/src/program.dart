@@ -39,6 +39,9 @@ sealed class Instruction extends RungElement {
   /// [mask] Source B, [address] the destination word); NEG, SQR ([source] is the source,
   /// [address] the destination); SCL ([source] is the source, [mask] the rate, [offset]
   /// the offset, [address] the destination; each source operand a word address or constant);
+  /// SCP ([source] is the input, [mask] the input minimum, [offset] the input maximum, [extra]
+  /// the scaled minimum, [extra2] the scaled maximum, [address] the output word; each source
+  /// operand a word address or constant);
   /// AND, OR, XOR ([source] is Source A, [mask] Source B, [address] the destination word);
   /// NOT ([source] is the source, [address] the destination); MOD, XPY / EXPT ([source] is
   /// Source A, [mask] Source B, [address] the destination); SWP / SWAP ([source] is the
@@ -67,6 +70,8 @@ sealed class Instruction extends RungElement {
     String source = '',
     String mask = '',
     String offset = '',
+    String extra = '',
+    String extra2 = '',
   }) =>
       switch (mnemonic.toUpperCase()) {
         'XIC' => Xic(address),
@@ -97,6 +102,7 @@ sealed class Instruction extends RungElement {
         'NEG' => Neg(source, address),
         'SQR' => Sqr(source, address),
         'SCL' => Scl(source, mask, offset, address),
+        'SCP' => Scp(source, mask, offset, extra, extra2, address),
         'AND' => And(source, mask, address),
         'OR' => Or(source, mask, address),
         'XOR' => Xor(source, mask, address),
@@ -463,6 +469,28 @@ final class Scl extends MathInstruction {
   List<Operand> get operands => [source, rate, offset];
   @override
   String get mnemonic => 'SCL';
+}
+
+/// Scale with parameters: dest = (input - inMin) * (scaledMax - scaledMin) / (inMax - inMin)
+/// + scaledMin. Linear, without clamping: an input outside the range extrapolates.
+final class Scp extends MathInstruction {
+  Scp(String input, String inMin, String inMax, String scaledMin, String scaledMax, super.dest)
+      : input = Operand.parse(input),
+        inMin = Operand.parse(inMin),
+        inMax = Operand.parse(inMax),
+        scaledMin = Operand.parse(scaledMin),
+        scaledMax = Operand.parse(scaledMax);
+
+  final Operand input;
+  final Operand inMin;
+  final Operand inMax;
+  final Operand scaledMin;
+  final Operand scaledMax;
+
+  @override
+  List<Operand> get operands => [input, inMin, inMax, scaledMin, scaledMax];
+  @override
+  String get mnemonic => 'SCP';
 }
 
 /// Bitwise logic instructions: they run every scan while the rung is true, write the
