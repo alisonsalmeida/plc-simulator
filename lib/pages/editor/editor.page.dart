@@ -11,7 +11,9 @@ import '../../models/runtime_state.model.dart';
 import '../../controllers/rung_edit.controller.dart';
 import '../data_table/data_table_window.dart';
 import '../../controllers/find_replace.controller.dart';
+import '../../controllers/editor_layout.controller.dart';
 import '../../controllers/project_tree.controller.dart';
+import '../../models/editor_layout_state.model.dart';
 import 'components/app_menu_bar.dart';
 import 'components/chassis_view.dart';
 import 'components/find_replace_dialog.dart';
@@ -20,7 +22,7 @@ import 'components/project_tree.dart';
 import 'components/status_bar.dart';
 import 'components/instruction_toolbar.dart';
 import 'components/ladder_view.dart';
-import 'components/pane_splitter.dart';
+import 'components/side_splitter.dart';
 import 'components/run_toolbar.dart';
 
 class EditorPage extends ConsumerWidget {
@@ -57,20 +59,21 @@ class EditorPage extends ConsumerWidget {
         : LayoutBuilder(
             builder: (_, c) {
               if (!dataOpen) return toolbarAndLadder;
-              final total = c.maxHeight;
+              final available = c.maxHeight - SideSplitter.thickness;
               final fraction = ref.watch(
                 dataTableProvider.select((s) => s.heightFraction),
               );
-              final paneHeight = (total - PaneSplitter.thickness) * fraction;
+              final paneHeight = available * fraction;
               return Column(
                 children: [
                   Expanded(child: toolbarAndLadder),
-                  PaneSplitter(
+                  SideSplitter(
+                    key: const ValueKey('data-splitter'),
+                    axis: Axis.horizontal,
                     onDrag: (dy) => ref
                         .read(dataTableProvider.notifier)
-                        .setHeightFraction(
-                          (paneHeight - dy) / (total - PaneSplitter.thickness),
-                        ),
+                        .resizeByPixels(dy, available),
+                    onReset: ref.read(dataTableProvider.notifier).resetHeight,
                   ),
                   SizedBox(height: paneHeight, child: const DataTableWindow()),
                 ],
@@ -84,16 +87,32 @@ class EditorPage extends ConsumerWidget {
       ],
     );
     final treeOpen = ref.watch(projectTreeProvider.select((s) => s.isOpen));
+    final treeWidth = ref.watch(projectTreeProvider.select((s) => s.width));
+    final io = ref.watch(editorLayoutProvider);
     final findOpen = ref.watch(findReplaceProvider.select((s) => s.isOpen));
-    final main = treeOpen
-        ? Row(
-            children: [
-              const ProjectTree(),
-              const VerticalDivider(width: 1),
-              Expanded(child: ladder),
-            ],
-          )
-        : ladder;
+    final tree = ref.read(projectTreeProvider.notifier);
+    final layout = ref.read(editorLayoutProvider.notifier);
+
+    Widget mainRow(double leftWidth) => Row(
+      children: [
+        if (treeOpen) ...[
+          SizedBox(width: leftWidth, child: const ProjectTree()),
+          SideSplitter(
+            key: const ValueKey('tree-splitter'),
+            axis: Axis.vertical,
+            onDrag: (dx) => tree.setWidth(leftWidth + dx),
+            onReset: tree.resetWidth,
+          ),
+        ] else
+          CollapsedPaneStrip(
+            tooltip: 'Mostrar árvore do projeto',
+            icon: Icons.chevron_right,
+            keyName: 'tree-expand',
+            onExpand: tree.open,
+          ),
+        Expanded(child: ladder),
+      ],
+    );
     return Scaffold(
       body: Stack(
         children: [
@@ -103,21 +122,82 @@ class EditorPage extends ConsumerWidget {
               const RunToolbar(),
               Expanded(
                 child: LayoutBuilder(
-                  builder: (_, c) => c.maxWidth >= 900
-                      ? Row(
-                          children: [
-                            Expanded(child: main),
-                            const VerticalDivider(width: 1),
-                            const SizedBox(width: 340, child: IoPanel()),
-                          ],
-                        )
-                      : Column(
-                          children: [
-                            Expanded(child: main),
-                            const Divider(height: 1),
-                            const SizedBox(height: 300, child: IoPanel()),
-                          ],
-                        ),
+                  builder: (_, c) {
+                    if (c.maxWidth < 900) {
+                      final w = EditorLayoutLimits.resolveWidths(
+                        total: c.maxWidth,
+                        left: treeWidth,
+                        right: 0,
+                        leftOpen: treeOpen,
+                        rightOpen: false,
+                        rightBeside: false,
+                      );
+                      final maxH = c.maxHeight - 150 - SideSplitter.thickness;
+                      final h = io.ioHeight
+                          .clamp(
+                            EditorLayoutLimits.ioHeightMin,
+                            maxH < EditorLayoutLimits.ioHeightMin
+                                ? EditorLayoutLimits.ioHeightMin
+                                : maxH,
+                          )
+                          .toDouble();
+                      return Column(
+                        children: [
+                          Expanded(child: mainRow(w.left)),
+                          SideSplitter(
+                            key: const ValueKey('io-splitter'),
+                            axis: Axis.horizontal,
+                            onDrag: (dy) => layout.setIoHeight(h - dy),
+                            onReset: layout.resetIoHeight,
+                          ),
+                          SizedBox(height: h, child: const IoPanel()),
+                        ],
+                      );
+                    }
+                    final w = EditorLayoutLimits.resolveWidths(
+                      total: c.maxWidth,
+                      left: treeWidth,
+                      right: io.ioWidth,
+                      leftOpen: treeOpen,
+                      rightOpen: io.ioOpen,
+                    );
+                    return Row(
+                      children: [
+                        Expanded(child: mainRow(w.left)),
+                        if (io.ioOpen) ...[
+                          SideSplitter(
+                            key: const ValueKey('io-splitter'),
+                            axis: Axis.vertical,
+                            onDrag: (dx) => layout.setIoWidth(w.right - dx),
+                            onReset: layout.resetIoWidth,
+                          ),
+                          SizedBox(
+                            width: w.right,
+                            child: Column(
+                              children: [
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: ChevronButton(
+                                    keyName: 'io-collapse',
+                                    tooltip: 'Recolher painel de E/S',
+                                    icon: Icons.chevron_right,
+                                    onPressed: layout.toggleIo,
+                                  ),
+                                ),
+                                const Expanded(child: IoPanel()),
+                              ],
+                            ),
+                          ),
+                        ] else
+                          CollapsedPaneStrip(
+                            tooltip: 'Mostrar painel de E/S',
+                            icon: Icons.chevron_left,
+                            keyName: 'io-expand',
+                            onExpand: layout.toggleIo,
+                          ),
+                      ],
+                    );
+                  },
                 ),
               ),
               const StatusBar(),
@@ -147,7 +227,10 @@ class _ViewTabs extends ConsumerWidget {
         decoration: BoxDecoration(
           color: view == value ? Colors.white : Colors.black12,
           border: Border(
-            top: BorderSide(color: view == value ? Colors.blue : Colors.black26, width: 2),
+            top: BorderSide(
+              color: view == value ? Colors.blue : Colors.black26,
+              width: 2,
+            ),
             right: const BorderSide(color: Colors.black26),
           ),
         ),
@@ -160,12 +243,15 @@ class _ViewTabs extends ConsumerWidget {
         ),
       ),
     );
-    return Row(
-      children: [
-        tab(MainView.ladder, 'LAD 2 - MAIN'),
-        // tab(MainView.hmi, 'IHM - Supervisório'),
-        tab(MainView.chassis, 'Chassi - Configuração de E/S'),
-      ],
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          tab(MainView.ladder, 'LAD 2 - MAIN'),
+          // tab(MainView.hmi, 'IHM - Supervisório'),
+          tab(MainView.chassis, 'Chassi - Configuração de E/S'),
+        ],
+      ),
     );
   }
 }

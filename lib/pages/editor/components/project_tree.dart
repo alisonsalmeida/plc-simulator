@@ -77,7 +77,7 @@ class ProjectTree extends ConsumerWidget {
                 ),
                 IconButton(
                   key: const ValueKey('tree-close'),
-                  tooltip: 'Fechar',
+                  tooltip: 'Recolher árvore do projeto',
                   padding: EdgeInsets.zero,
                   iconSize: 14,
                   constraints: const BoxConstraints.tightFor(
@@ -85,7 +85,7 @@ class ProjectTree extends ConsumerWidget {
                     height: 22,
                   ),
                   color: Colors.white,
-                  icon: const Icon(Icons.close),
+                  icon: const Icon(Icons.chevron_left),
                   onPressed: ref.read(projectTreeProvider.notifier).close,
                 ),
               ],
