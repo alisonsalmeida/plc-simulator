@@ -300,6 +300,32 @@ final ladderExamples = <LadderExample>[
     ),
   ),
   LadderExample(
+    name: 'Escala de nível (SCP)',
+    program: Program(
+      [
+        Rung(
+          [Scp('I:1.0', '0', '32767', '0', '100', 'N7:0')],
+          title: 'ESCALA DE NÍVEL',
+          comment: 'I:1.0 é o sensor de nível (0 a 32767 contagens). '
+              'SCP: N7:0 = nível em % (0 a 100). Fora da faixa de entrada o resultado extrapola, sem limitação.',
+        ),
+        Rung(
+          [Scp('I:1.0', '0', '32767', '0.0', '100.0', 'F8:0')],
+          comment: 'SCP com saída REAL: F8:0 = nível em % com casas decimais.',
+        ),
+        Rung([Geq('N7:0', '80'), Ote('O:0/0')], comment: 'GEQ: nível a partir de 80 % liga o alarme de nível alto.'),
+        Rung([Les('N7:0', '20'), Ote('O:0/1')], comment: 'LES: nível abaixo de 20 % liga o alarme de nível baixo.'),
+      ],
+      symbols: const {
+        'I:1.0': 'SENSOR_NIVEL',
+        'N7:0': 'NIVEL_PCT',
+        'F8:0': 'NIVEL_PCT_REAL',
+        'O:0/0': 'ALARME_ALTO',
+        'O:0/1': 'ALARME_BAIXO',
+      },
+    ),
+  ),
+  LadderExample(
     name: 'Partida com reversão (intertravamento)',
     momentaryInputs: const {0, 1, 2},
     program: Program(

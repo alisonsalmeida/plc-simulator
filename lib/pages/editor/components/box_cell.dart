@@ -102,6 +102,7 @@ class BoxCell extends StatelessWidget {
     'NEG': 'Negate',
     'SQR': 'Square Root',
     'SCL': 'Scale',
+    'SCP': 'Scale w/Parameters',
     'AND': 'Bitwise AND',
     'OR': 'Bitwise Inclusive OR',
     'XOR': 'Bitwise Exclusive OR',
@@ -371,6 +372,14 @@ class BoxCell extends StatelessWidget {
         UnaryMathInstruction() => [
             ..._operandRows('Source', ins.source),
             ..._operandRows('Dest', ins.dest),
+          ],
+        Scp() => [
+            ..._operandRows('Input', ins.input),
+            ..._operandRows('Input Min', ins.inMin),
+            ..._operandRows('Input Max', ins.inMax),
+            ..._operandRows('Scaled Min', ins.scaledMin),
+            ..._operandRows('Scaled Max', ins.scaledMax),
+            ..._operandRows('Output', ins.dest),
           ],
         Scl() => [
             ..._operandRows('Source', ins.source),

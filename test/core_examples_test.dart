@@ -29,4 +29,18 @@ void main() {
     engine.scan();
     expect(image.digitalOutputs, 0x08);
   });
+
+  test('level scale example (SCP) scales the analog input to percent and drives the alarms', () {
+    final example = ladderExamples.firstWhere((e) => e.name.contains('(SCP)'));
+    final engine = ScanEngine(example.program)..prescan();
+    engine.analogInputImage[0] = 32767;
+    engine.scan();
+    expect(engine.memory.readWord(WordAddress.parse('N7:0')), 100);
+    expect(engine.memory.readFloat(WordAddress.parse('F8:0')), closeTo(100, 1e-3));
+    expect(engine.outputImage & 1, 1);
+    engine.analogInputImage[0] = 3277;
+    engine.scan();
+    expect(engine.memory.readWord(WordAddress.parse('N7:0')), 10);
+    expect(engine.outputImage & 3, 2);
+  });
 }

@@ -12,6 +12,8 @@ class InstructionInput {
     this.source = '',
     this.mask = '',
     this.offset = '',
+    this.extra = '',
+    this.extra2 = '',
     this.delete = false,
   });
 
@@ -30,6 +32,11 @@ class InstructionInput {
   /// SCL offset. Math instructions: [source] is Source A (the only source of NEG, SQR, SCL),
   /// [mask] is Source B (the SCL rate), [address] is the destination.
   final String offset;
+
+  /// SCP scaled minimum and scaled maximum ([source] is the input, [mask] the input minimum,
+  /// [offset] the input maximum, [address] the output).
+  final String extra;
+  final String extra2;
   final bool delete;
 }
 
@@ -56,6 +63,8 @@ Future<InstructionInput?> showInstructionDialog(
   String source = '',
   String mask = '',
   String offset = '',
+  String extra = '',
+  String extra2 = '',
   bool canDelete = false,
   ChassisConfig? chassis,
   InstructionDraft? draft,
@@ -72,6 +81,8 @@ Future<InstructionInput?> showInstructionDialog(
         source: source,
         mask: mask,
         offset: offset,
+        extra: extra,
+        extra2: extra2,
         canDelete: canDelete,
         chassis: chassis,
         draft: draft,
@@ -89,6 +100,8 @@ class _InstructionDialog extends StatefulWidget {
     required this.source,
     required this.mask,
     required this.offset,
+    required this.extra,
+    required this.extra2,
     required this.canDelete,
     this.chassis,
     this.draft,
@@ -103,6 +116,8 @@ class _InstructionDialog extends StatefulWidget {
   final String source;
   final String mask;
   final String offset;
+  final String extra;
+  final String extra2;
   final bool canDelete;
 
   /// When set, I/O addresses are checked live against the mounted modules.
@@ -123,12 +138,16 @@ class _InstructionDialogState extends State<_InstructionDialog> {
   late final _source = TextEditingController(text: widget.source);
   late final _mask = TextEditingController(text: widget.mask);
   late final _offset = TextEditingController(text: widget.offset);
+  late final _extra = TextEditingController(text: widget.extra);
+  late final _extra2 = TextEditingController(text: widget.extra2);
   late TimeBase _timeBase = widget.timeBase;
   String? _error;
   String? _presetError;
   String? _sourceError;
   String? _maskError;
   String? _offsetError;
+  String? _extraError;
+  String? _extra2Error;
 
   /// Why the typed I/O address does not exist in the chassis; null when fine or not an I/O
   /// address (malformed text is left to the submit check).
@@ -142,14 +161,15 @@ class _InstructionDialogState extends State<_InstructionDialog> {
   bool get _isTimer => const {'TON', 'TOF', 'RTO'}.contains(widget.mnemonic);
   // Logic instructions share the math dialog layout: Source A, Source B, Destination.
   bool get _isMath =>
-      const {'ADD', 'SUB', 'MUL', 'DIV', 'NEG', 'SQR', 'SCL', 'AND', 'OR', 'XOR', 'NOT', 'MOD', 'XPY', 'SWP', 'TOD', 'FRD'}.contains(widget.mnemonic);
+      const {'ADD', 'SUB', 'MUL', 'DIV', 'NEG', 'SQR', 'SCL', 'SCP', 'AND', 'OR', 'XOR', 'NOT', 'MOD', 'XPY', 'SWP', 'TOD', 'FRD'}.contains(widget.mnemonic);
   bool get _isBinaryMath => const {'ADD', 'SUB', 'MUL', 'DIV', 'AND', 'OR', 'XOR', 'MOD', 'XPY'}.contains(widget.mnemonic);
   bool get _isWord => const {'MOV', 'MVM', 'CLR'}.contains(widget.mnemonic) || _isMath;
   bool get _isLimit => widget.mnemonic == 'LIM';
   bool get _isCompare => const {'EQU', 'NEQ', 'LES', 'LEQ', 'GRT', 'GEQ'}.contains(widget.mnemonic);
   bool get _hasSource => (_isArray && widget.mnemonic != 'SRT') || const {'MOV', 'MVM'}.contains(widget.mnemonic) || _isCompare || _isLimit || _isMath;
-  bool get _hasMask => _isShift || const {'SQO', 'SQC'}.contains(widget.mnemonic) || widget.mnemonic == 'MVM' || _isLimit || _isBinaryMath || widget.mnemonic == 'SCL';
-  bool get _hasOffset => _isSequencer || _hasFileControl || widget.mnemonic == 'SCL';
+  bool get _hasMask => _isShift || const {'SQO', 'SQC'}.contains(widget.mnemonic) || widget.mnemonic == 'MVM' || _isLimit || _isBinaryMath || const {'SCL', 'SCP'}.contains(widget.mnemonic);
+  bool get _hasOffset => _isSequencer || _hasFileControl || const {'SCL', 'SCP'}.contains(widget.mnemonic);
+  bool get _isScp => widget.mnemonic == 'SCP';
   bool get _isShift => const {'BSL', 'BSR', 'FFL', 'FFU', 'LFL', 'LFU'}.contains(widget.mnemonic);
   bool get _isSequencer => const {'SQO', 'SQC', 'SQL'}.contains(widget.mnemonic);
   bool get _isFileBatch => const {'COP', 'FLL', 'AVE', 'SRT'}.contains(widget.mnemonic);
@@ -166,7 +186,7 @@ class _InstructionDialogState extends State<_InstructionDialog> {
         'TON' || 'TOF' || 'RTO' => 'T4:0',
         'CTU' || 'CTD' => 'C5:0',
         'RES' => 'T4:0 ou C5:0',
-        'MOV' || 'MVM' || 'CLR' || 'ADD' || 'SUB' || 'MUL' || 'DIV' || 'NEG' || 'SQR' || 'SCL' || 'AND' || 'OR' || 'XOR' || 'NOT' || 'MOD' || 'XPY' || 'SWP' || 'TOD' || 'FRD' || 'EQU' || 'NEQ' || 'LES' || 'LEQ' || 'GRT' || 'GEQ' => 'N7:0',
+        'MOV' || 'MVM' || 'CLR' || 'ADD' || 'SUB' || 'MUL' || 'DIV' || 'NEG' || 'SQR' || 'SCL' || 'SCP' || 'AND' || 'OR' || 'XOR' || 'NOT' || 'MOD' || 'XPY' || 'SWP' || 'TOD' || 'FRD' || 'EQU' || 'NEQ' || 'LES' || 'LEQ' || 'GRT' || 'GEQ' => 'N7:0',
         'LIM' => 'N7:0 ou 50',
         'BSL' || 'BSR' || 'FFL' || 'FFU' || 'LFL' || 'LFU' || 'SQO' || 'SQC' || 'SQL' || 'COP' || 'FLL' || 'AVE' || 'SRT' => 'B3:0',
         'ONS' => 'B3:0/0',
@@ -181,6 +201,8 @@ class _InstructionDialogState extends State<_InstructionDialog> {
     _source.dispose();
     _mask.dispose();
     _offset.dispose();
+    _extra.dispose();
+    _extra2.dispose();
     _address.dispose();
     _symbol.dispose();
     _description.dispose();
@@ -199,6 +221,8 @@ class _InstructionDialogState extends State<_InstructionDialog> {
       source: _source.text.trim(),
       mask: _mask.text.trim(),
       offset: _offset.text.trim(),
+      extra: _extra.text.trim(),
+      extra2: _extra2.text.trim(),
     );
   }
 
@@ -229,6 +253,8 @@ class _InstructionDialogState extends State<_InstructionDialog> {
     Operand? source;
     Operand? mask;
     Operand? offset;
+    Operand? extra;
+    Operand? extra2;
     if (_isWord || _isCompare || _isLimit) {
       // The address field is checked on its own; the operands are checked one by one.
       // The test value of LIM may be a constant, the other address fields are word addresses.
@@ -236,9 +262,12 @@ class _InstructionDialogState extends State<_InstructionDialog> {
       source = _operand(_source.text, _hasSource);
       mask = _operand(_mask.text, _hasMask, mask: !_isLimit && !_isMath);
       offset = _operand(_offset.text, _hasOffset);
+      extra = _operand(_extra.text, _isScp);
+      extra2 = _operand(_extra2.text, _isScp);
     }
     final operandsOk = !(_isWord || _isCompare || _isLimit) ||
-        ((!_hasSource || source != null) && (!_hasMask || mask != null) && (!_hasOffset || offset != null));
+        ((!_hasSource || source != null) && (!_hasMask || mask != null) && (!_hasOffset || offset != null) &&
+            (!_isScp || (extra != null && extra2 != null)));
     setState(() {
       _error = address == null ? 'Endereço inválido' : null;
       _presetError = presetOk ? null : (_isArray ? 'Comprimento inválido (1 a 128)' : 'Preset inválido (0 a $maxPreset)');
@@ -247,6 +276,8 @@ class _InstructionDialogState extends State<_InstructionDialog> {
           : (_hasSource && source == null ? 'Endereço ou valor inválido' : null);
       _maskError = _hasMask && !_isArray && mask == null ? 'Endereço ou valor inválido' : null;
       _offsetError = _hasOffset && !_isArray && offset == null ? 'Endereço ou valor inválido' : null;
+      _extraError = _isScp && extra == null ? 'Endereço ou valor inválido' : null;
+      _extra2Error = _isScp && extra2 == null ? 'Endereço ou valor inválido' : null;
     });
     if (address == null || !presetOk || !operandsOk) return;
     Navigator.pop(
@@ -260,6 +291,8 @@ class _InstructionDialogState extends State<_InstructionDialog> {
         source: _isArray ? _source.text.trim() : source?.format() ?? '',
         mask: _isArray ? _mask.text.trim() : mask?.format(hex: !_isLimit && !_isMath) ?? '',
         offset: _isArray ? _offset.text.trim() : offset?.format() ?? '',
+        extra: extra?.format() ?? '',
+        extra2: extra2?.format() ?? '',
       ),
     );
   }
@@ -287,6 +320,7 @@ class _InstructionDialogState extends State<_InstructionDialog> {
             'FFL' || 'LFL' || 'SQC' || 'SQL' || 'COP' || 'FLL' => 'Origem',
             'FFU' || 'LFU' || 'SQO' || 'AVE' => 'Destino',
             'ADD' || 'SUB' || 'MUL' || 'DIV' || 'AND' || 'OR' || 'XOR' || 'MOD' || 'XPY' => 'Origem A',
+            'SCP' => 'Entrada',
             'EQU' || 'NEQ' || 'LES' || 'LEQ' || 'GRT' || 'GEQ' => 'Origem B',
             _ => 'Origem',
           },
@@ -303,7 +337,7 @@ class _InstructionDialogState extends State<_InstructionDialog> {
               ? 'Controle (R6:n)'
               : _isLimit
               ? 'Limite superior'
-              : (_isBinaryMath ? 'Origem B' : (_isMath ? 'Taxa [/10000]' : 'Máscara')),
+              : (_isBinaryMath ? 'Origem B' : (_isScp ? 'Entrada mínima' : (_isMath ? 'Taxa [/10000]' : 'Máscara'))),
           hintText: _isShift ? 'R6:0' : (_isLimit || _isMath ? 'N7:0 ou 100' : '00FFh'),
           errorText: _maskError,
         ),
@@ -313,18 +347,30 @@ class _InstructionDialogState extends State<_InstructionDialog> {
   Widget _offsetField() => TextField(
         controller: _offset,
         decoration: InputDecoration(
-          labelText: _isSequencer || _hasFileControl ? 'Controle (R6:n)' : 'Deslocamento',
+          labelText: _isSequencer || _hasFileControl ? 'Controle (R6:n)' : (_isScp ? 'Entrada máxima' : 'Deslocamento'),
           hintText: _isSequencer || _hasFileControl ? 'R6:0' : 'N7:0 ou 0',
           errorText: _offsetError,
         ),
         onSubmitted: (_) => _submit(),
       );
 
+  Widget _extraField() => TextField(
+        controller: _extra,
+        decoration: InputDecoration(labelText: 'Escalado mínimo', hintText: 'N7:0 ou 0', errorText: _extraError),
+        onSubmitted: (_) => _submitOrNext(),
+      );
+
+  Widget _extra2Field() => TextField(
+        controller: _extra2,
+        decoration: InputDecoration(labelText: 'Escalado máximo', hintText: 'N7:0 ou 100', errorText: _extra2Error),
+        onSubmitted: (_) => _submitOrNext(),
+      );
+
   Widget _addressField() => TextField(
         controller: _address,
         autofocus: _isCompare || !_hasSource,
         decoration: InputDecoration(
-          labelText: _isFlow ? (widget.mnemonic == 'JSR' ? 'Arquivo de sub-rotina (U:n ou n)' : 'Rótulo (Q2:n ou n)') : _isArray ? (_isSequencer || _hasFileControl ? 'Arquivo' : (_isFileBatch ? 'Destino' : 'Vetor')) : _isCompare ? 'Origem A' : (_isLimit ? 'Teste' : (_isWord ? 'Destino' : 'Endereço')),
+          labelText: _isFlow ? (widget.mnemonic == 'JSR' ? 'Arquivo de sub-rotina (U:n ou n)' : 'Rótulo (Q2:n ou n)') : _isArray ? (_isSequencer || _hasFileControl ? 'Arquivo' : (_isFileBatch ? 'Destino' : 'Vetor')) : _isCompare ? 'Origem A' : (_isLimit ? 'Teste' : (_isScp ? 'Saída' : (_isWord ? 'Destino' : 'Endereço'))),
           hintText: _hint,
           errorText: _chassisError ?? _error,
         ),
@@ -347,6 +393,7 @@ class _InstructionDialogState extends State<_InstructionDialog> {
             if (_hasSource) _sourceField(),
             if (_hasMask) _maskField(),
             if (_hasOffset) _offsetField(),
+            if (_isScp) ...[_extraField(), _extra2Field()],
             if (!_hasNoOperand) _addressField(),
           ],
           if (_isTimer)

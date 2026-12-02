@@ -110,6 +110,7 @@ class _InstructionToolbarState extends ConsumerState<InstructionToolbar> {
     'NEG': 'NEG – Negar',
     'SQR': 'SQR – Raiz quadrada',
     'SCL': 'SCL – Escalonar',
+    'SCP': 'SCP – Escalonar com parâmetros',
     'MOD': 'MOD – Resto da divisão',
     'XPY': 'XPY – Potência X^Y',
   };
