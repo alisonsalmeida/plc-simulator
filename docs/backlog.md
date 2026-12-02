@@ -2,6 +2,7 @@
 
 ## Next
 
+- [x] Editor: the side dividers lag behind the mouse (same problem the Data Table divider had)
 - [x] Editor: let the user drag the side dividers (left project tree / right I/O panel widths are fixed today) and collapse the left panel
 - [x] Editor: the ladder / Data Table divider drags too slowly and does not follow the mouse
 - [x] App startup opens a ready-made example project with analog modules; it must open blank, or with the last change autosaved (app data folder)

@@ -163,4 +163,47 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(h(), closeTo(before, 0.01));
   });
+
+  // Several move events inside one frame (no pump between them).
+  Future<void> burst(WidgetTester t, Finder f, Offset step, int n) async {
+    final g = await t.startGesture(t.getCenter(f));
+    await g.moveBy(Offset(step.dx.sign, step.dy.sign) * 30);
+    for (var i = 0; i < n; i++) {
+      await g.moveBy(step);
+    }
+    await g.up();
+    await t.pump(const Duration(milliseconds: 500));
+  }
+
+  testWidgets('left divider keeps every delta of a burst of events', (tester) async {
+    await pump(tester, const Size(1800, 1000));
+    await burst(tester, treeSplitter, const Offset(10, 0), 5);
+    expect(treeWidth(tester), 270);
+  });
+
+  testWidgets('right divider keeps every delta of a burst of events', (tester) async {
+    await pump(tester, const Size(1800, 1000));
+    await burst(tester, ioSplitter, const Offset(-10, 0), 5);
+    expect(ioWidth(tester), 390);
+  });
+
+  testWidgets('narrow layout: height keeps every delta of a burst', (tester) async {
+    await pump(tester, const Size(800, 1000));
+    await burst(tester, ioSplitter, const Offset(0, -10), 5);
+    expect(tester.getSize(find.byType(IoPanel)).height, 350);
+  });
+
+  testWidgets('no dead zone after hitting the dynamic max', (tester) async {
+    await pump(tester, const Size(1000, 1000));
+    // Max tree width here: 1000 - 340 - 6 - 6 - 400 = 248.
+    await dragBy(tester, treeSplitter, const Offset(300, 0));
+    expect(treeWidth(tester), 248);
+    await dragBy(tester, treeSplitter, const Offset(-20, 0));
+    expect(treeWidth(tester), 228);
+    // Same for the I/O pane: max = 1000 - 228 - 6 - 6 - 400 = 360.
+    await dragBy(tester, ioSplitter, const Offset(-300, 0));
+    expect(ioWidth(tester), 360);
+    await dragBy(tester, ioSplitter, const Offset(25, 0));
+    expect(ioWidth(tester), 335);
+  });
 }

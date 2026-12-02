@@ -94,14 +94,14 @@ class EditorPage extends ConsumerWidget {
     final tree = ref.read(projectTreeProvider.notifier);
     final layout = ref.read(editorLayoutProvider.notifier);
 
-    Widget mainRow(double leftWidth) => Row(
+    Widget mainRow(double leftWidth, double maxLeft) => Row(
       children: [
         if (treeOpen) ...[
           SizedBox(width: leftWidth, child: const ProjectTree()),
           SideSplitter(
             key: const ValueKey('tree-splitter'),
             axis: Axis.vertical,
-            onDrag: (dx) => tree.setWidth(leftWidth + dx),
+            onDrag: (dx) => tree.resizeBy(dx, maxLeft),
             onReset: tree.resetWidth,
           ),
         ] else
@@ -145,11 +145,18 @@ class EditorPage extends ConsumerWidget {
                           .toDouble();
                       return Column(
                         children: [
-                          Expanded(child: mainRow(w.left)),
+                          Expanded(
+                            child: mainRow(
+                              w.left,
+                              c.maxWidth -
+                                  EditorLayoutLimits.splitter -
+                                  EditorLayoutLimits.ladderMin,
+                            ),
+                          ),
                           SideSplitter(
                             key: const ValueKey('io-splitter'),
                             axis: Axis.horizontal,
-                            onDrag: (dy) => layout.setIoHeight(h - dy),
+                            onDrag: (dy) => layout.resizeIoHeightBy(-dy, maxH),
                             onReset: layout.resetIoHeight,
                           ),
                           SizedBox(height: h, child: const IoPanel()),
@@ -163,14 +170,30 @@ class EditorPage extends ConsumerWidget {
                       leftOpen: treeOpen,
                       rightOpen: io.ioOpen,
                     );
+                    final rightFixed = io.ioOpen
+                        ? EditorLayoutLimits.splitter
+                        : EditorLayoutLimits.strip;
+                    final maxLeft =
+                        c.maxWidth -
+                        w.right -
+                        EditorLayoutLimits.splitter -
+                        rightFixed -
+                        EditorLayoutLimits.ladderMin;
+                    final maxRight =
+                        c.maxWidth -
+                        w.left -
+                        EditorLayoutLimits.splitter -
+                        rightFixed -
+                        EditorLayoutLimits.ladderMin;
                     return Row(
                       children: [
-                        Expanded(child: mainRow(w.left)),
+                        Expanded(child: mainRow(w.left, maxLeft)),
                         if (io.ioOpen) ...[
                           SideSplitter(
                             key: const ValueKey('io-splitter'),
                             axis: Axis.vertical,
-                            onDrag: (dx) => layout.setIoWidth(w.right - dx),
+                            onDrag: (dx) =>
+                                layout.resizeIoWidthBy(-dx, maxRight),
                             onReset: layout.resetIoWidth,
                           ),
                           SizedBox(
