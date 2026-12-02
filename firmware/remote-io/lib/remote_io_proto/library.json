@@ -1,0 +1,6 @@
+{
+  "name": "remote_io_proto",
+  "version": "1.0.0",
+  "description": "Portable C11 codec for the remote I/O serial protocol v1 (no ESP-IDF dependency)",
+  "build": { "flags": ["-std=c11"] }
+}

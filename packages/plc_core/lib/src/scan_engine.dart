@@ -1,8 +1,10 @@
 import 'dart:math';
 
 import 'address.dart';
+import 'chassis.dart';
 import 'memory.dart';
 import 'program.dart';
+import 'remote_io.dart';
 
 /// `S:1/15` — set during the first scan after going to RUN.
 const firstScanBit = BitAddress(BitFile.status, 1, 15);
@@ -53,6 +55,10 @@ class ScanEngine {
   /// at the end of each scan.
   final List<int> analogOutputImage = List.filled(analogOutputChannels, 0);
 
+  /// Values exchanged with the remote I/O adapter: inputs go to the slots holding REM-IB8 /
+  /// REM-NI2 at the start of each scan, REM-OB8 / REM-NO2 outputs are read at the end.
+  RemoteIoImage remoteIo = RemoteIoImage();
+
   /// Forced bits (I:/O: only): an input force overrides the physical input at the start of
   /// each scan, an output force overrides the ladder result at the end of each scan.
   final Map<BitAddress, bool> forces = {};
@@ -96,6 +102,44 @@ class ScanEngine {
   void stop() {
     outputImage = 0;
     analogOutputImage.fillRange(0, analogOutputChannels, 0);
+    remoteIo.digitalOutputs = 0;
+    remoteIo.analogOutputs.fillRange(0, 2, 0);
+  }
+
+  /// Copies the remote input image into the `I:` words of the mounted remote modules.
+  void _scanRemoteInputs() {
+    final chassis = program.chassis;
+    final r = remoteIo;
+    final di = chassis.slotOf(ModuleCatalog.remIb8);
+    if (di != null) {
+      final w = ioElement(BitFile.input, di, null);
+      if (w != null) memory.setWord(BitFile.input, w, r.fault ? 0 : r.digitalInputs & 0xFF);
+    }
+    final ai = chassis.slotOf(ModuleCatalog.remNi2);
+    if (ai != null) {
+      for (var ch = 0; ch < 2; ch++) {
+        final w = ioElement(BitFile.input, ai, ch);
+        if (w != null) memory.setWord(BitFile.input, w, r.fault ? 0 : r.analogInputs[ch]);
+      }
+    }
+  }
+
+  /// Copies the `O:` words of the mounted remote modules into the remote output image.
+  void _scanRemoteOutputs() {
+    final chassis = program.chassis;
+    final r = remoteIo;
+    final dout = chassis.slotOf(ModuleCatalog.remOb8);
+    if (dout != null) {
+      final w = ioElement(BitFile.output, dout, null);
+      if (w != null) r.digitalOutputs = memory.word(BitFile.output, w) & 0xFF;
+    }
+    final aout = chassis.slotOf(ModuleCatalog.remNo2);
+    if (aout != null) {
+      for (var ch = 0; ch < 2; ch++) {
+        final w = ioElement(BitFile.output, aout, ch);
+        if (w != null) r.analogOutputs[ch] = memory.word(BitFile.output, w);
+      }
+    }
   }
 
   /// One scan. [elapsed] is the time since the previous scan; it drives the timers.
@@ -105,6 +149,7 @@ class ScanEngine {
     for (var ch = 0; ch < analogInputChannels; ch++) {
       memory.setWord(BitFile.input, ioElement(BitFile.input, inSlot, ch) ?? (1 + ch), analogInputImage[ch]);
     }
+    _scanRemoteInputs();
     _applyForces(BitFile.input);
     memory.writeBit(firstScanBit, _firstScan);
     _mcrActive = false;
@@ -121,6 +166,7 @@ class ScanEngine {
     for (var ch = 0; ch < analogOutputChannels; ch++) {
       analogOutputImage[ch] = memory.word(BitFile.output, ioElement(BitFile.output, outSlot, ch) ?? (1 + ch));
     }
+    _scanRemoteOutputs();
     _firstScan = false;
     return ScanTrace(rungs, subroutines: _subTraces);
   }

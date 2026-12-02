@@ -8,9 +8,14 @@ import '../models/runtime_state.model.dart';
 
 /// Runs the [ScanEngine] inside the app on a periodic timer.
 class SimulationRuntimeService implements IRuntimeService {
-  SimulationRuntimeService({this.scanPeriod = const Duration(milliseconds: 10)});
+  SimulationRuntimeService({this.scanPeriod = const Duration(milliseconds: 10), RemoteIoImage? remoteIo})
+      : _remoteIo = remoteIo ?? RemoteIoImage();
 
   final Duration scanPeriod;
+
+  /// The exchange image with the remote I/O adapter. It outlives the engine: every new
+  /// [ScanEngine] (download / run) is pointed at this same object.
+  final RemoteIoImage _remoteIo;
   final _states = StreamController<RuntimeState>.broadcast();
   ScanEngine? _engine;
   Timer? _timer;
@@ -40,7 +45,10 @@ class SimulationRuntimeService implements IRuntimeService {
   void load(Program program, {bool keepData = false}) {
     _timer?.cancel();
     final previous = _engine;
-    _engine = ScanEngine(program);
+    _engine = ScanEngine(program)..remoteIo = _remoteIo;
+    // A freshly loaded program starts in STOP: remote outputs off.
+    _remoteIo.digitalOutputs = 0;
+    _remoteIo.analogOutputs.fillRange(0, 2, 0);
     if (keepData && previous != null) _engine!.memory.copyFrom(previous.memory, _keptFiles);
     _emit(RuntimeState(data: keepData ? _snapshot() : const {}));
   }

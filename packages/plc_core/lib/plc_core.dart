@@ -8,4 +8,6 @@ export 'src/edit.dart';
 export 'src/memory.dart';
 export 'src/program.dart';
 export 'src/program_json.dart';
+export 'src/remote_io.dart';
+export 'src/remote_io_protocol.dart';
 export 'src/scan_engine.dart';

@@ -4,10 +4,11 @@ import 'package:plc_core/plc_core.dart';
 import '../interfaces/runtime.interface.dart';
 import '../models/runtime_state.model.dart';
 import '../services/simulation_runtime.service.dart';
+import 'remote_io.controller.dart';
 import 'program.controller.dart';
 
 final runtimeServiceProvider = Provider<IRuntimeService>((ref) {
-  final service = SimulationRuntimeService();
+  final service = SimulationRuntimeService(remoteIo: ref.watch(remoteIoImageProvider));
   ref.onDispose(service.dispose);
   return service;
 });

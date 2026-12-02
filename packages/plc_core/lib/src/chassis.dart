@@ -26,6 +26,7 @@ class ModuleDefinition {
     this.digitalOutputBits = 0,
     this.analogInputChannels = 0,
     this.analogOutputChannels = 0,
+    this.remote = false,
   });
 
   final String catalogNumber;
@@ -36,6 +37,9 @@ class ModuleDefinition {
   final int digitalOutputBits;
   final int analogInputChannels;
   final int analogOutputChannels;
+
+  /// True for the modules served by the remote I/O adapter (ESP32); one of each per chassis.
+  final bool remote;
 
   bool get hasDigitalInputs => digitalInputBits > 0;
   bool get hasDigitalOutputs => digitalOutputBits > 0;
@@ -165,6 +169,38 @@ abstract final class ModuleCatalog {
     analogOutputChannels: 2,
     description: '2 entradas e 2 saídas analógicas',
   );
+  static const remIb8 = ModuleDefinition(
+    catalogNumber: 'REM-IB8',
+    name: 'Remote 8-Point Digital Input',
+    category: ModuleCategory.digitalInput,
+    digitalInputBits: 8,
+    remote: true,
+    description: '8 entradas digitais, E/S remota (ESP32) (I:s/0..7)',
+  );
+  static const remOb8 = ModuleDefinition(
+    catalogNumber: 'REM-OB8',
+    name: 'Remote 8-Point Digital Output',
+    category: ModuleCategory.digitalOutput,
+    digitalOutputBits: 8,
+    remote: true,
+    description: '8 saídas digitais, E/S remota (ESP32) (O:s/0..7)',
+  );
+  static const remNi2 = ModuleDefinition(
+    catalogNumber: 'REM-NI2',
+    name: 'Remote 2-Channel Analog Input',
+    category: ModuleCategory.analogInput,
+    analogInputChannels: 2,
+    remote: true,
+    description: '2 canais analógicos de entrada, E/S remota (ESP32) (I:s.0..1)',
+  );
+  static const remNo2 = ModuleDefinition(
+    catalogNumber: 'REM-NO2',
+    name: 'Remote 2-Channel Analog Output',
+    category: ModuleCategory.analogOutput,
+    analogOutputChannels: 2,
+    remote: true,
+    description: '2 canais analógicos de saída, E/S remota (ESP32) (O:s.0..1)',
+  );
   static const empty = ModuleDefinition(
     catalogNumber: 'EMPTY',
     name: 'Slot Vazio',
@@ -174,7 +210,7 @@ abstract final class ModuleCatalog {
 
   /// Every mountable module (the empty slot is not one).
   static const all = [
-    emu1400, slc503, ib16, ib8, ia16, ob16, ow16, ob8, ni4, ni8, no2, no4v, io12, nio4v, //
+    emu1400, slc503, ib16, ib8, ia16, ob16, ow16, ob8, ni4, ni8, no2, no4v, io12, nio4v, remIb8, remOb8, remNi2, remNo2, //
   ];
 
   /// The module with [catalog] as catalog number (the empty slot included); null when unknown.
@@ -224,6 +260,12 @@ class ChassisConfig {
     if (slots.first.category != ModuleCategory.cpu) {
       throw const FormatException('chassis.slots[0] must be a CPU');
     }
+    final seen = <String>{};
+    for (final m in slots) {
+      if (m.remote && !seen.add(m.catalogNumber)) {
+        throw FormatException('Remote module ${m.catalogNumber} is mounted more than once');
+      }
+    }
     return ChassisConfig(type: type, slots: List.unmodifiable(slots));
   }
 
@@ -238,6 +280,13 @@ class ChassisConfig {
     RangeError.checkValidIndex(slotIndex, slots, 'slotIndex');
     if ((slotIndex == 0) != (module.category == ModuleCategory.cpu)) {
       throw ArgumentError('${module.catalogNumber} cannot be mounted in slot $slotIndex');
+    }
+    if (module.remote) {
+      for (var i = 0; i < slots.length; i++) {
+        if (i != slotIndex && slots[i] == module) {
+          throw ArgumentError('${module.catalogNumber} is already mounted in slot $i (one per chassis)');
+        }
+      }
     }
     return copyWith(slots: [...slots]..[slotIndex] = module);
   }
@@ -254,6 +303,12 @@ class ChassisConfig {
       );
 
   ModuleDefinition moduleAt(int slotIndex) => slots[slotIndex];
+
+  /// Slot holding the module with [catalog], or null when it is not mounted.
+  int? slotOf(ModuleDefinition module) {
+    final i = slots.indexOf(module);
+    return i < 0 ? null : i;
+  }
 
   /// Null when [a] exists in this chassis, else the reason (pt-BR). Only `I:` / `O:` addresses
   /// are checked. A bit of the word shared by the digital word and analog channel 0 is valid

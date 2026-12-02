@@ -4,8 +4,10 @@ import 'package:plc_core/plc_core.dart';
 
 import '../../../controllers/io_panel.controller.dart';
 import '../../../controllers/program.controller.dart';
+import '../../../controllers/remote_io.controller.dart';
 import '../../../controllers/runtime.controller.dart';
 import '../../../models/io_panel_state.model.dart';
+import '../../../models/remote_io_state.model.dart';
 import '../../../models/runtime_state.model.dart';
 import '../../../theme/app_theme.dart';
 import 'analog_input_tile.dart';
@@ -30,6 +32,9 @@ class IoPanel extends ConsumerWidget {
     );
     final chassis = program.chassis;
     final mapping = program.ioMapping;
+    final remoteFault = ref.watch(remoteIoProvider.select((s) => s.status == RemoteIoStatus.fault));
+    /// Slot title suffix for remote modules (empty for local ones).
+    String remoteTag(int s) => chassis.moduleAt(s).remote ? (remoteFault ? ' · REMOTO ⚠ sem comunicação' : ' · REMOTO') : '';
     if (tab == IoPanelTab.analog) {
       return ListView(
         padding: const EdgeInsets.all(12),
@@ -40,14 +45,14 @@ class IoPanel extends ConsumerWidget {
               _SectionHeader(
                 title: s == mapping.analogInputSlot
                     ? 'Entradas analógicas (I:$s)'
-                    : 'Entradas analógicas Slot $s (I:$s)',
+                    : 'Entradas analógicas Slot $s (I:$s)${remoteTag(s)}',
                 style: title,
                 topGap: 10,
                 picker: s == mapping.analogInputSlot
                     ? _SlotPicker(
                         pickerKey: const ValueKey('analog-input-slot'),
                         value: s,
-                        slots: _slots(chassis, (m) => m.hasAnalogInputs),
+                        slots: _slots(chassis, (m) => m.hasAnalogInputs && !m.remote),
                         onChanged: ref
                             .read(programProvider.notifier)
                             .setAnalogInputSlot,
@@ -60,20 +65,20 @@ class IoPanel extends ConsumerWidget {
                 ch < chassis.moduleAt(s).analogInputChannels;
                 ch++
               )
-                _analogInput(s, ch),
+                _analogInput(chassis, s, ch),
             ],
             if (chassis.moduleAt(s).hasAnalogOutputs) ...[
               _SectionHeader(
                 title: s == mapping.analogOutputSlot
                     ? 'Saídas analógicas (O:$s)'
-                    : 'Saídas analógicas Slot $s (O:$s)',
+                    : 'Saídas analógicas Slot $s (O:$s)${remoteTag(s)}',
                 style: title,
                 topGap: 10,
                 picker: s == mapping.analogOutputSlot
                     ? _SlotPicker(
                         pickerKey: const ValueKey('analog-output-slot'),
                         value: s,
-                        slots: _slots(chassis, (m) => m.hasAnalogOutputs),
+                        slots: _slots(chassis, (m) => m.hasAnalogOutputs && !m.remote),
                         onChanged: ref
                             .read(programProvider.notifier)
                             .setAnalogOutputSlot,
@@ -86,7 +91,7 @@ class IoPanel extends ConsumerWidget {
                 ch < chassis.moduleAt(s).analogOutputChannels;
                 ch++
               )
-                _analogOutput(s, ch),
+                _analogOutput(chassis, s, ch),
             ],
           ],
         ],
@@ -130,7 +135,7 @@ class IoPanel extends ConsumerWidget {
           picker: _SlotPicker(
             pickerKey: const ValueKey('digital-input-slot'),
             value: inSlot,
-            slots: _slots(chassis, (m) => m.hasDigitalInputs),
+            slots: _slots(chassis, (m) => m.hasDigitalInputs && !m.remote),
             onChanged: controller.setDigitalInputSlot,
           ),
         ),
@@ -172,7 +177,7 @@ class IoPanel extends ConsumerWidget {
           picker: _SlotPicker(
             pickerKey: const ValueKey('digital-output-slot'),
             value: outSlot,
-            slots: _slots(chassis, (m) => m.hasDigitalOutputs),
+            slots: _slots(chassis, (m) => m.hasDigitalOutputs && !m.remote),
             onChanged: controller.setDigitalOutputSlot,
           ),
         ),
@@ -189,7 +194,7 @@ class IoPanel extends ConsumerWidget {
         for (var s = 0; s < chassis.slots.length; s++) ...[
           if (s != inSlot && chassis.moduleAt(s).hasDigitalInputs) ...[
             const SizedBox(height: 12),
-            Text('Entradas Slot $s (I:$s)', style: title),
+            Text('Entradas Slot $s (I:$s)${remoteTag(s)}', style: title),
             const SizedBox(height: 8),
             Wrap(
               spacing: 6,
@@ -205,13 +210,14 @@ class IoPanel extends ConsumerWidget {
                     bit: bit,
                     program: program,
                     runtime: runtime,
+                    remote: chassis.moduleAt(s).remote,
                   ),
               ],
             ),
           ],
           if (s != outSlot && chassis.moduleAt(s).hasDigitalOutputs) ...[
             const SizedBox(height: 16),
-            Text('Saídas Slot $s (O:$s)', style: title),
+            Text('Saídas Slot $s (O:$s)${remoteTag(s)}', style: title),
             const SizedBox(height: 8),
             Wrap(
               spacing: 6,
@@ -239,9 +245,11 @@ class IoPanel extends ConsumerWidget {
       if (has(chassis.moduleAt(s))) s,
   ];
 
-  Widget _analogInput(int slot, int ch) => AnalogInputTile(slot: slot, channel: ch);
+  Widget _analogInput(ChassisConfig chassis, int slot, int ch) =>
+      chassis.moduleAt(slot).remote ? _RemoteAnalogTile(slot: slot, channel: ch, output: false) : AnalogInputTile(slot: slot, channel: ch);
 
-  Widget _analogOutput(int slot, int ch) => AnalogOutputTile(slot: slot, channel: ch);
+  Widget _analogOutput(ChassisConfig chassis, int slot, int ch) =>
+      chassis.moduleAt(slot).remote ? _RemoteAnalogTile(slot: slot, channel: ch, output: true) : AnalogOutputTile(slot: slot, channel: ch);
 
   Widget _outputTile(int slot, int bit, Program program, RuntimeState runtime) {
     final element = ioElement(BitFile.output, slot, null)!;
@@ -275,12 +283,16 @@ class _SlotInputTile extends ConsumerWidget {
     required this.bit,
     required this.program,
     required this.runtime,
+    this.remote = false,
   });
 
   final int slot;
   final int bit;
   final Program program;
   final RuntimeState runtime;
+
+  /// Remote inputs come from the adapter: the board cannot flip them.
+  final bool remote;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -297,12 +309,52 @@ class _SlotInputTile extends ConsumerWidget {
       active: on,
       forced: runtime.forceOf(address) != null,
       icon: GestureDetector(
-        onTap: () => ref.read(runtimeProvider.notifier).setBit(address, !on),
+        onTap: remote ? null : () => ref.read(runtimeProvider.notifier).setBit(address, !on),
         child: Icon(
-          on ? Icons.toggle_on : Icons.toggle_off,
+          remote ? (on ? Icons.circle : Icons.circle_outlined) : (on ? Icons.toggle_on : Icons.toggle_off),
           size: 32,
           color: on ? AppColors.energized : AppColors.wire,
         ),
+      ),
+    );
+  }
+}
+
+/// A read-only analog point of a remote module, shown as raw counts (0..32767) with a bar.
+class _RemoteAnalogTile extends ConsumerWidget {
+  const _RemoteAnalogTile({required this.slot, required this.channel, required this.output});
+
+  final int slot;
+  final int channel;
+  final bool output;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final file = output ? BitFile.output : BitFile.input;
+    final element = ioElement(file, slot, channel);
+    final running = ref.watch(runtimeProvider.select((s) => s.mode != RuntimeMode.stop));
+    final raw = ref.watch(runtimeProvider.select((s) => element == null ? 0 : (s.data[file]?[element] ?? 0)));
+    final shown = output && !running ? 0 : raw;
+    final address = '${output ? 'O' : 'I'}:$slot.$channel';
+    final symbol = ref.watch(programProvider.select((p) => p.program.symbols[address]));
+    final small = Theme.of(context).textTheme.labelSmall;
+    return Container(
+      key: ValueKey('remote-analog-$address'),
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        border: Border.all(color: Colors.black26),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('$address${symbol == null ? '' : '  $symbol'}  ·  REMOTO'),
+          const SizedBox(height: 4),
+          LinearProgressIndicator(value: (shown / 32767).clamp(0.0, 1.0)),
+          const SizedBox(height: 2),
+          Text('$shown contagens', style: small),
+        ],
       ),
     );
   }
