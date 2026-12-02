@@ -64,8 +64,8 @@ class RunToolbar extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: 4),
-          _icon(Icons.play_arrow, 'RUN', mode == RuntimeMode.run ? null : runtime.run),
-          _icon(Icons.skip_next, 'Uma varredura', runtime.step),
+          _icon(Icons.play_arrow, 'RUN', mode == RuntimeMode.run ? null : () => _reportRefusal(context, runtime.run())),
+          _icon(Icons.skip_next, 'Uma varredura', () => _reportRefusal(context, runtime.step())),
           _icon(Icons.stop, 'STOP', mode == RuntimeMode.stop ? null : runtime.stop),
           _separator(),
           _tab('Ladder', view == MainView.ladder, () => ref.read(mainViewProvider.notifier).select(MainView.ladder)),
@@ -152,6 +152,11 @@ class RunToolbar extends ConsumerWidget {
       right: BorderSide(color: desktopBorder),
     ),
   );
+
+  /// Tells the user why RUN or STEP was refused ([notice] is null when it went through).
+  void _reportRefusal(BuildContext context, String? notice) {
+    if (notice != null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(notice)));
+  }
 
   /// Shows the outcome of a file action in a SnackBar (nothing when the user cancelled).
   Future<void> _report(BuildContext context, Future<ProgramFileResult> action) async {

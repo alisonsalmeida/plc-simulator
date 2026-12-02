@@ -39,6 +39,7 @@ double _seriesWidth(List<RungElement> elements) =>
 
 double _elementWidth(RungElement e) => switch (e) {
       Ton() || Tof() || Rto() || Ctu() || Ctd() || WordInstruction() || CompareInstruction() || Lim() || ShiftInstruction() || SequencerInstruction() || Cop() || Fll() || FileControlInstruction() || Jmp() || Lbl() || Mcr() || Tnd() || Jsr() || Sbr() || Ret() => boxCellW,
+      IncompleteInstruction(:final mnemonic) when _isBoxMnemonic(mnemonic) => boxCellW,
       Instruction() => _cellW,
       Branch(:final paths) =>
         2 * _joinW + paths.fold(0.0, (w, p) => w > _seriesWidth(p) ? w : _seriesWidth(p)),
@@ -68,7 +69,11 @@ double _cellTop(Instruction ins, Program program) {
       (_isBox(ins) ? boxWireY - _glyphH / 2 : _lineH);
 }
 
+/// Whether an incomplete instruction is drawn as a box (everything but contacts, coils and RES).
+bool _isBoxMnemonic(String mnemonic) => !const {'XIC', 'XIO', 'ONS', 'OTE', 'OTL', 'OTU', 'RES'}.contains(mnemonic);
+
 bool _isBox(RungElement e) => (e is BoxInstruction && e is! Res) ||
+    (e is IncompleteInstruction && _isBoxMnemonic(e.mnemonic)) ||
     e is WordInstruction ||
     e is ShiftInstruction ||
     e is SequencerInstruction ||
@@ -216,7 +221,10 @@ class RungView extends ConsumerWidget {
             width: rungGutterW + _railW,
             child: Padding(
               padding: EdgeInsets.only(top: wireY - 7, right: _railW),
-              child: _RungNumber(index),
+              child: Stack(children: [
+                _RungNumber(index),
+                if (rung.isIncomplete) const Positioned(left: 3, top: 0, child: _IncompleteMarker()),
+              ]),
             ),
           ),
           Expanded(child: ladder.rung(rung)),
@@ -230,7 +238,8 @@ class RungView extends ConsumerWidget {
         bottom: 0,
         width: rungGutterW,
         child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
+          // Translucent so the hover tooltip of the error marker under it still works.
+          behavior: HitTestBehavior.translucent,
           onTap: () {
             Focus.maybeOf(context)?.requestFocus();
             ref.read(programProvider.notifier).selectRung(index);
@@ -239,6 +248,27 @@ class RungView extends ConsumerWidget {
       ),
     ]);
   }
+}
+
+/// Red "e" in the rung gutter: the rung holds an instruction with an unassigned operand (`?`).
+class _IncompleteMarker extends StatelessWidget {
+  const _IncompleteMarker();
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: 'Instrução sem endereço',
+        child: Container(
+          width: 14,
+          height: 14,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(border: Border.all(color: LadderStyle.unassigned)),
+          child: Text(
+            'e',
+            textScaler: TextScaler.noScaling,
+            style: LadderStyle.text.copyWith(fontSize: 11, color: LadderStyle.unassigned, fontWeight: FontWeight.bold),
+          ),
+        ),
+      );
 }
 
 class _RungNumber extends StatelessWidget {
@@ -418,6 +448,7 @@ class _Ladder {
       Xio(:final address) => !runtime.bit(address),
       Ote(:final address) || Otl(:final address) => runtime.bit(address),
       Otu() || Res() || Ons() => powerOut,
+      IncompleteInstruction() => false,
       // Boxes are highlighted by BoxCell from their own status bits.
       TimerInstruction() ||
       CounterInstruction() ||
@@ -872,7 +903,7 @@ class _Cell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ins = instruction;
-    final isRes = ins is Res;
+    final isRes = ins.mnemonic == 'RES';
     final glyphW = isRes ? _resGlyphW : _glyphW;
     final (topText, bottomText) = switch (ins) {
       BitInstruction(:final address) => ('${address.file.prefix}:${address.word}', address.bitLabel),
@@ -880,6 +911,7 @@ class _Cell extends StatelessWidget {
       WordInstruction(:final dest) => (dest.toString(), ''),
       ShiftInstruction() || SequencerInstruction() || Cop() || Fll() || FileControlInstruction() || Jmp() || Lbl() || Mcr() || Tnd() || Jsr() || Sbr() || Ret() => (ins.target, ''),
       CompareInstruction() || Lim() => (ins.target, ''),
+      IncompleteInstruction() => (ins.target, ''),
     };
     final side = (_cellW - glyphW) / 2;
     final wireY = _glyphH / 2;
@@ -892,7 +924,13 @@ class _Cell extends StatelessWidget {
     Widget line(String text) => SizedBox(
           height: _lineH,
           child: Center(
-            child: Text(text, textScaler: TextScaler.noScaling, style: LadderStyle.text),
+            child: Text(
+              text,
+              textScaler: TextScaler.noScaling,
+              style: text == unassignedOperand
+                  ? LadderStyle.text.copyWith(color: LadderStyle.unassigned, fontWeight: FontWeight.bold)
+                  : LadderStyle.text,
+            ),
           ),
         );
     return GestureDetector(

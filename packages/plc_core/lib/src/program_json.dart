@@ -1,4 +1,5 @@
 import 'chassis.dart';
+import 'incomplete.dart';
 import 'program.dart';
 
 /// Value of the top-level `format` key of a saved program.
@@ -6,6 +7,11 @@ const programJsonFormat = 'plc-simulator-program';
 
 /// Current value of the top-level `version` key.
 const programJsonVersion = 1;
+
+// An instruction with unassigned operands (an [IncompleteInstruction]) is saved with the
+// text `?` ([unassignedOperand]) in each of its unassigned operand keys (`address`,
+// `source`, `mask`, `offset`), e.g. `{"op": "MOV", "address": "?", "source": "N7:0"}`.
+// Operands that are assigned are saved as usual. Files without a `?` load exactly as before.
 
 /// Serializes [program] to a JSON-encodable map (see [programFromJson] for the shape).
 Map<String, Object?> programToJson(Program program) => {
@@ -39,6 +45,7 @@ Map<String, Object?> _elementToJson(RungElement element) => switch (element) {
 };
 
 Map<String, Object?> _instructionToJson(Instruction i) {
+  if (i is IncompleteInstruction) return _incompleteToJson(i);
   final json = <String, Object?>{'op': i.mnemonic, 'address': i.target};
   switch (i) {
     case TimerInstruction(:final timeBase, :final preset):
@@ -120,6 +127,16 @@ Map<String, Object?> _instructionToJson(Instruction i) {
     default:
       break;
   }
+  return json;
+}
+
+Map<String, Object?> _incompleteToJson(IncompleteInstruction i) {
+  final json = <String, Object?>{'op': i.mnemonic, 'address': i.operands[OperandField.address] ?? unassignedOperand};
+  for (final slot in i.slots) {
+    if (slot.field != OperandField.address) json[slot.field.name] = i.textOf(slot);
+  }
+  if (i.mnemonic == 'TON' || i.mnemonic == 'TOF' || i.mnemonic == 'RTO') json['timeBase'] = i.timeBase.name;
+  if (i.preset != 0 || i.hasLength || const {'TON', 'TOF', 'RTO', 'CTU', 'CTD'}.contains(i.mnemonic)) json['preset'] = i.preset;
   return json;
 }
 
@@ -208,15 +225,17 @@ RungElement _elementFromJson(Map<String, Object?> json, String where) {
   }
   final op = _string(json, 'op', where);
   try {
-    return Instruction.create(
-      op,
-      _string(json, 'address', where),
-      timeBase: _timeBase(json, where),
-      preset: _preset(json, where),
-      source: _string(json, 'source', where, optional: true),
-      mask: _string(json, 'mask', where, optional: true),
-      offset: _string(json, 'offset', where, optional: true),
-    );
+    final address = _string(json, 'address', where);
+    final source = _string(json, 'source', where, optional: true);
+    final mask = _string(json, 'mask', where, optional: true);
+    final offset = _string(json, 'offset', where, optional: true);
+    final timeBase = _timeBase(json, where);
+    final preset = _preset(json, where);
+    // A `?` marks an unassigned operand; without one the instruction is built as always.
+    if ([address, source, mask, offset].contains(unassignedOperand)) {
+      return createPartial(op, address, timeBase: timeBase, preset: preset, source: source, mask: mask, offset: offset);
+    }
+    return Instruction.create(op, address, timeBase: timeBase, preset: preset, source: source, mask: mask, offset: offset);
   } on FormatException catch (e) {
     throw FormatException('$where ($op): ${e.message}${_source(e)}');
   } on ArgumentError catch (e) {

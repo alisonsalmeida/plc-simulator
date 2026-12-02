@@ -19,20 +19,36 @@ class RungActions {
 
   Future<RungElement?> _newElement(String tool) async {
     if (tool == LadderAssets.branch) return const Branch([[], []]);
-    final input = await showInstructionDialog(context, mnemonic: tool, chassis: program.chassis);
-    if (input == null || !context.mounted) return null;
+    final draft = InstructionDraft();
+    final confirmed = await showInstructionDialog(context, mnemonic: tool, chassis: program.chassis, draft: draft);
+    if (!context.mounted) return null;
+    // Like RSLogix, closing the dialog without OK still inserts the instruction: every operand
+    // that was not filled in (or is invalid) stays unassigned and shows `?`.
+    final input = confirmed ?? draft.input;
+    if (input == null) return null;
+    final Instruction element;
+    try {
+      element = createPartial(
+        tool,
+        input.address,
+        timeBase: input.timeBase,
+        preset: input.preset,
+        source: input.source,
+        mask: input.mask,
+        offset: input.offset,
+        dropInvalid: confirmed == null,
+      );
+    } on FormatException {
+      return null;
+    } on ArgumentError {
+      return null;
+    }
     final edit = ref.read(rungEditProvider.notifier);
-    if (input.symbol.isNotEmpty) edit.setSymbol(input.address, input.symbol);
-    if (input.description.isNotEmpty) edit.setDescription(input.address, input.description);
-    return Instruction.create(
-      tool,
-      input.address,
-      timeBase: input.timeBase,
-      preset: input.preset,
-      source: input.source,
-      mask: input.mask,
-      offset: input.offset,
-    );
+    if (element.target != unassignedOperand) {
+      if (input.symbol.isNotEmpty) edit.setSymbol(element.target, input.symbol);
+      if (input.description.isNotEmpty) edit.setDescription(element.target, input.description);
+    }
+    return element;
   }
 
   Future<void> dropOnSlot(List<int> slot, RungDragData data) async {
@@ -76,16 +92,18 @@ class RungActions {
       mnemonic: ins.mnemonic,
       chassis: program.chassis,
       address: switch (ins) {
+        IncompleteInstruction(:final operands) => operands[OperandField.address] ?? '',
         Sbr(:final subroutine) when subroutine > 0 => 'U:$subroutine',
         _ => ins.target,
       },
       symbol: program.symbolOf(ins) ?? '',
       description: program.descriptionOf(ins) ?? '',
       timeBase: switch (ins) {
-        TimerInstruction(:final timeBase) => timeBase,
+        IncompleteInstruction(:final timeBase) || TimerInstruction(:final timeBase) => timeBase,
         _ => TimeBase.second,
       },
       preset: switch (ins) {
+        IncompleteInstruction(:final preset) ||
         TimerInstruction(:final preset) || CounterInstruction(:final preset) => preset,
         ShiftInstruction(:final length) ||
         SequencerInstruction(:final length) ||
@@ -96,6 +114,7 @@ class RungActions {
         _ => 0,
       },
       source: switch (ins) {
+        IncompleteInstruction(:final operands) => operands[OperandField.source] ?? '',
         Mov(:final source) || Mvm(:final source) || Swp(:final source) || Tod(:final source) || Frd(:final source) => source.format(),
         BinaryMathInstruction(:final sourceA) || BinaryLogicInstruction(:final sourceA) => sourceA.format(),
         UnaryMathInstruction(:final source) || Scl(:final source) || Not(:final source) => source.format(),
@@ -112,6 +131,7 @@ class RungActions {
         _ => '',
       },
       mask: switch (ins) {
+        IncompleteInstruction(:final operands) => operands[OperandField.mask] ?? '',
         Mvm(:final mask) || Sqo(:final mask) || Sqc(:final mask) => mask.format(hex: true),
         Lim(:final high) => high.format(),
         ShiftInstruction(:final control) => control.toString(),
@@ -120,6 +140,7 @@ class RungActions {
         _ => '',
       },
       offset: switch (ins) {
+        IncompleteInstruction(:final operands) => operands[OperandField.offset] ?? '',
         Scl(:final offset) => offset.format(),
         SequencerInstruction(:final control) || FileControlInstruction(:final control) => control.toString(),
         _ => '',

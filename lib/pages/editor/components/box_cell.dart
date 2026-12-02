@@ -55,7 +55,7 @@ class BoxCell extends StatelessWidget {
         _ => throw StateError('Not a box instruction'),
       };
 
-  bool _bit(int bit) => online && runtime.bit(_element.bitAt(bit));
+  bool _bit(int bit) => instruction is! IncompleteInstruction && online && runtime.bit(_element.bitAt(bit));
 
   /// Box is highlighted while the instruction is enabled: EN for timers, CU/CD for counters.
   bool get active => switch (instruction) {
@@ -77,69 +77,71 @@ class BoxCell extends StatelessWidget {
         WordAddress() => runtime.word(o),
       };
 
-  static String titleOf(Instruction i) => switch (i) {
-        Ton() => 'Timer On Delay',
-        Tof() => 'Timer Off Delay',
-        Rto() => 'Retentive Timer On',
-        Ctu() => 'Count Up',
-        Ctd() => 'Count Down',
-        Mov() => 'Move',
-        Mvm() => 'Masked Move',
-        Clr() => 'Clear',
-        Equ() => 'Equal',
-        Neq() => 'Not Equal',
-        Les() => 'Less Than',
-        Leq() => 'Less Than or Eql',
-        Grt() => 'Greater Than',
-        Geq() => 'Grtr Than or Eql',
-        Lim() => 'Limit Test',
-        Add() => 'Add',
-        Sub() => 'Subtract',
-        Mul() => 'Multiply',
-        Div() => 'Divide',
-        Neg() => 'Negate',
-        Sqr() => 'Square Root',
-        Scl() => 'Scale',
-        And() => 'Bitwise AND',
-        Or() => 'Bitwise Inclusive OR',
-        Xor() => 'Bitwise Exclusive OR',
-        Not() => 'Logical NOT',
-        Mod() => 'Modulo',
-        Xpy() => 'Exponentiation',
-        Swp() => 'Swap',
-        Tod() => 'Convert to BCD',
-        Frd() => 'Convert from BCD',
-        Bsl() => 'Bit Shift Left',
-        Bsr() => 'Bit Shift Right',
-        Ffl() => 'FIFO Load',
-        Ffu() => 'FIFO Unload',
-        Lfl() => 'LIFO Load',
-        Lfu() => 'LIFO Unload',
-        Sqo() => 'Sequencer Output',
-        Sqc() => 'Sequencer Compare',
-        Sql() => 'Sequencer Load',
-        Cop() => 'Copy File',
-        Fll() => 'File Fill',
-        Ave() => 'File Average',
-        Srt() => 'File Sort',
-        Jmp() => 'Jump to Label',
-        Lbl() => 'Label',
-        Mcr() => 'Master Control Reset',
-        Tnd() => 'Temporary End',
-        Jsr() => 'Jump to Subroutine',
-        Sbr() => 'Subroutine',
-        Ret() => 'Return',
-        _ => '',
-      };
+  static String titleOf(Instruction i) => _titles[i.mnemonic] ?? '';
+
+  static const _titles = {
+    'TON': 'Timer On Delay',
+    'TOF': 'Timer Off Delay',
+    'RTO': 'Retentive Timer On',
+    'CTU': 'Count Up',
+    'CTD': 'Count Down',
+    'MOV': 'Move',
+    'MVM': 'Masked Move',
+    'CLR': 'Clear',
+    'EQU': 'Equal',
+    'NEQ': 'Not Equal',
+    'LES': 'Less Than',
+    'LEQ': 'Less Than or Eql',
+    'GRT': 'Greater Than',
+    'GEQ': 'Grtr Than or Eql',
+    'LIM': 'Limit Test',
+    'ADD': 'Add',
+    'SUB': 'Subtract',
+    'MUL': 'Multiply',
+    'DIV': 'Divide',
+    'NEG': 'Negate',
+    'SQR': 'Square Root',
+    'SCL': 'Scale',
+    'AND': 'Bitwise AND',
+    'OR': 'Bitwise Inclusive OR',
+    'XOR': 'Bitwise Exclusive OR',
+    'NOT': 'Logical NOT',
+    'MOD': 'Modulo',
+    'XPY': 'Exponentiation',
+    'SWP': 'Swap',
+    'TOD': 'Convert to BCD',
+    'FRD': 'Convert from BCD',
+    'BSL': 'Bit Shift Left',
+    'BSR': 'Bit Shift Right',
+    'FFL': 'FIFO Load',
+    'FFU': 'FIFO Unload',
+    'LFL': 'LIFO Load',
+    'LFU': 'LIFO Unload',
+    'SQO': 'Sequencer Output',
+    'SQC': 'Sequencer Compare',
+    'SQL': 'Sequencer Load',
+    'COP': 'Copy File',
+    'FLL': 'File Fill',
+    'AVE': 'File Average',
+    'SRT': 'File Sort',
+    'JMP': 'Jump to Label',
+    'LBL': 'Label',
+    'MCR': 'Master Control Reset',
+    'TND': 'Temporary End',
+    'JSR': 'Jump to Subroutine',
+    'SBR': 'Subroutine',
+    'RET': 'Return',
+  };
 
   @override
   Widget build(BuildContext context) {
     final ins = instruction;
-    final singleWire = ins is Jmp || ins is Lbl || ins is Mcr || ins is Tnd || ins is Jsr || ins is Sbr || ins is Ret ||
+    final singleWire = ins is IncompleteInstruction ? !_hasStubs(ins.mnemonic) : ins is Jmp || ins is Lbl || ins is Mcr || ins is Tnd || ins is Jsr || ins is Sbr || ins is Ret ||
         ins is! BoxInstruction && ins is! ShiftInstruction && ins is! SequencerInstruction && ins is! FileControlInstruction;
-    final isTimer = ins is TimerInstruction;
+    final isTimer = ins is TimerInstruction || (ins is IncompleteInstruction && const {'TON', 'TOF', 'RTO'}.contains(ins.mnemonic));
     final rows = <(String, String)>[
-      if (ins is WordInstruction) ..._wordRows(ins) else if (ins is CompareInstruction) ...[
+      if (ins is IncompleteInstruction) ..._incompleteRows(ins)
+      else if (ins is WordInstruction) ..._wordRows(ins) else if (ins is CompareInstruction) ...[
         ..._operandRows('Source A', ins.sourceA),
         ..._operandRows('Source B', ins.sourceB),
       ] else if (ins is ShiftInstruction) ..._shiftRows(ins)
@@ -164,6 +166,12 @@ class BoxCell extends StatelessWidget {
     ];
     final height = (2 + rows.length) * _rowH;
     final (firstStub, secondStub) = switch (ins) {
+      IncompleteInstruction() => switch (ins.mnemonic) {
+          'CTU' => ('CU', 'DN'),
+          'CTD' => ('CD', 'DN'),
+          'FFU' || 'LFU' => ('EU', 'DN'),
+          _ => ('EN', 'DN'),
+        },
       StackUnloadInstruction() => ('EU', 'DN'),
       ShiftInstruction() || SequencerInstruction() || FileControlInstruction() => ('EN', 'DN'),
       _ => isTimer ? ('EN', 'DN') : (ins is Ctd ? 'CD' : 'CU', 'DN'),
@@ -241,6 +249,21 @@ class BoxCell extends StatelessWidget {
       ),
     );
   }
+
+  /// Whether the box of an incomplete instruction has the EN/DN output stubs (timers, counters,
+  /// shift, stack, sequencer and AVE / SRT instructions); the others have a single wire.
+  static bool _hasStubs(String mnemonic) => const {
+        'TON', 'TOF', 'RTO', 'CTU', 'CTD', 'BSL', 'BSR', 'FFL', 'FFU', 'LFL', 'LFU', 'SQO', 'SQC', 'SQL', 'AVE', 'SRT',
+      }.contains(mnemonic);
+
+  /// Rows of an incomplete instruction: each operand with its text, or `?` (drawn red) when
+  /// it is unassigned, then the time base, preset or length.
+  List<(String, String)> _incompleteRows(IncompleteInstruction ins) => [
+        for (final slot in ins.slots) (slot.label, ins.textOf(slot)),
+        if (const {'TON', 'TOF', 'RTO'}.contains(ins.mnemonic)) ('Time Base', ins.timeBase.label),
+        if (const {'TON', 'TOF', 'RTO', 'CTU', 'CTD'}.contains(ins.mnemonic)) ...[('Preset', '${ins.preset}<'), ('Accum', '0<')],
+        if (ins.hasLength) ('Length', '${ins.preset}'),
+      ];
 
   /// Rows of a shift register or stack instruction: operands, control, length and position.
   List<(String, String)> _shiftRows(ShiftInstruction ins) {
@@ -382,7 +405,13 @@ class BoxCell extends StatelessWidget {
               ),
             ),
             if (value != null)
-              Text(value, textScaler: TextScaler.noScaling, style: LadderStyle.text),
+              Text(
+                value,
+                textScaler: TextScaler.noScaling,
+                style: value == unassignedOperand
+                    ? LadderStyle.text.copyWith(color: LadderStyle.unassigned, fontWeight: FontWeight.bold)
+                    : LadderStyle.text,
+              ),
           ]),
         ),
       );

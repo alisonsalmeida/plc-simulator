@@ -2,6 +2,7 @@
 
 ## Next
 
+- [x] Editor: dropping an instruction always opens the address dialog and cancelling it drops nothing; insert it anyway with "?" operands, like RSLogix
 - [x] Editor: the side dividers lag behind the mouse (same problem the Data Table divider had)
 - [x] Editor: let the user drag the side dividers (left project tree / right I/O panel widths are fixed today) and collapse the left panel
 - [x] Editor: the ladder / Data Table divider drags too slowly and does not follow the mouse

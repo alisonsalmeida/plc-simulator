@@ -55,7 +55,7 @@ class SimulationRuntimeService implements IRuntimeService {
 
   @override
   void run() {
-    if (_state.mode == RuntimeMode.run) return;
+    if (_state.mode == RuntimeMode.run || _refused()) return;
     if (_state.mode == RuntimeMode.stop) _engine!.prescan();
     _clock
       ..reset()
@@ -68,15 +68,24 @@ class SimulationRuntimeService implements IRuntimeService {
       _lastScanAt = now;
       _scan(elapsed);
     });
-    _emit(_state.copyWith(mode: RuntimeMode.run));
+    _emit(_state.copyWith(mode: RuntimeMode.run, clearNotice: true));
+  }
+
+  /// Refuses RUN and STEP while the program has instructions with unassigned operands (`?`),
+  /// like RSLogix refuses to verify them; the reason goes to [RuntimeState.notice].
+  bool _refused() {
+    final reason = runRefusal(_engine!.program);
+    if (reason != null) _emit(_state.copyWith(notice: reason));
+    return reason != null;
   }
 
   @override
   void step() {
+    if (_refused()) return;
     _timer?.cancel();
     _clock.stop();
     if (_state.mode == RuntimeMode.stop) _engine!.prescan();
-    _state = _state.copyWith(mode: RuntimeMode.step);
+    _state = _state.copyWith(mode: RuntimeMode.step, clearNotice: true);
     // STEP is one scan that counts as a fixed 10 ms, so timers advance predictably.
     _scan(const Duration(milliseconds: 10));
   }
@@ -88,6 +97,7 @@ class SimulationRuntimeService implements IRuntimeService {
     _engine!.stop();
     _emit(_state.copyWith(
       mode: RuntimeMode.stop,
+      clearNotice: true,
       outputs: 0,
       analogOutputs: List.filled(analogOutputChannels, 0),
       powerFlow: const [],

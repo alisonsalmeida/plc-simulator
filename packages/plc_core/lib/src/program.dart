@@ -1,5 +1,6 @@
 import 'address.dart';
 import 'chassis.dart';
+import 'incomplete.dart';
 
 /// Anything that can sit on a rung: an instruction or a parallel branch.
 sealed class RungElement {
@@ -1018,6 +1019,52 @@ final class Ret extends Instruction {
   bool get isOutput => true;
   @override
   String get target => 'RET';
+}
+
+const _contacts = {'XIC', 'XIO', 'ONS', 'EQU', 'NEQ', 'LES', 'LEQ', 'GRT', 'GEQ', 'LIM', 'LBL'};
+const _lengthMnemonics = {'BSL', 'BSR', 'FFL', 'FFU', 'LFL', 'LFU', 'SQO', 'SQC', 'SQL', 'COP', 'FLL', 'AVE', 'SRT'};
+
+/// An instruction placed on a rung with one or more operands still unassigned (RSLogix
+/// shows `?` for each). The operands that were filled in are kept as canonical text.
+///
+/// It is only a placeholder for editing: the scan engine never runs it, and a program that
+/// holds one cannot go to RUN (see [runRefusal]). Completing it in the editor replaces it by
+/// the real [Instruction].
+final class IncompleteInstruction extends Instruction {
+  IncompleteInstruction(this.mnemonic, this.operands, this.timeBase, this.preset);
+
+  @override
+  final String mnemonic;
+
+  /// Canonical text of the operands that are assigned, by [OperandField]. A slot whose field
+  /// is absent is unassigned.
+  final Map<OperandField, String> operands;
+
+  /// Time base and preset (or length) given so far; they are not operands and always have a value.
+  final TimeBase timeBase;
+  final int preset;
+
+  /// The operands of [mnemonic], in display order.
+  List<OperandSlot> get slots => operandSlots(mnemonic);
+
+  /// Whether [slot] still has no address.
+  bool isUnassigned(OperandSlot slot) => !operands.containsKey(slot.field);
+
+  /// Text of [slot]: the canonical operand, or `?` when unassigned.
+  String textOf(OperandSlot slot) => operands[slot.field] ?? unassignedOperand;
+
+  /// The slots still unassigned.
+  List<OperandSlot> get unassigned => [for (final s in slots) if (isUnassigned(s)) s];
+
+  /// Whether the instruction has a length operand (shift, stack, sequencer and file instructions).
+  bool get hasLength => _lengthMnemonics.contains(mnemonic);
+
+  @override
+  bool get isOutput => !_contacts.contains(mnemonic);
+
+  /// The address field when assigned, else `?`.
+  @override
+  String get target => operands[OperandField.address] ?? unassignedOperand;
 }
 
 /// Parallel branch: power out is the OR of every path.

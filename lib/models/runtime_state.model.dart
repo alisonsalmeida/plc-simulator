@@ -17,6 +17,7 @@ class RuntimeState {
     this.scanCount = 0,
     this.data = const {},
     this.forces = const {},
+    this.notice,
   });
 
   final RuntimeMode mode;
@@ -42,6 +43,9 @@ class RuntimeState {
 
   /// Forced I/O bits and the value each is held at.
   final Map<BitAddress, bool> forces;
+
+  /// Why the last RUN or STEP was refused (program with unassigned operands); null otherwise.
+  final String? notice;
 
   bool get hasForces => forces.isNotEmpty;
   bool? forceOf(BitAddress a) => forces[a];
@@ -79,6 +83,8 @@ class RuntimeState {
     int? scanCount,
     Map<BitFile, List<int>>? data,
     Map<BitAddress, bool>? forces,
+    String? notice,
+    bool clearNotice = false,
   }) =>
       RuntimeState(
         mode: mode ?? this.mode,
@@ -91,6 +97,7 @@ class RuntimeState {
         scanCount: scanCount ?? this.scanCount,
         data: data ?? this.data,
         forces: forces ?? this.forces,
+        notice: clearNotice ? null : (notice ?? this.notice),
       );
 }
 
