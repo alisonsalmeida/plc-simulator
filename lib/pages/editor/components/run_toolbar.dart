@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:plc_core/plc_core.dart';
 
 import '../../../controllers/data_table.controller.dart';
 import '../../../controllers/main_view.controller.dart';
@@ -42,7 +41,7 @@ class RunToolbar extends ConsumerWidget {
         scrollDirection: Axis.horizontal,
         child: Row(children: [
           const SizedBox(width: 4),
-          _icon(Icons.note_add_outlined, 'Novo', () => ref.read(programProvider.notifier).loadProgram(const Program([]))),
+          _icon(Icons.note_add_outlined, 'Novo', () => ref.read(programProvider.notifier).newProgram()),
           _icon(Icons.folder_open_outlined, 'Abrir', () => _report(context, ref.read(programFileProvider.notifier).open())),
           _icon(Icons.save_outlined, 'Salvar', () => _report(context, ref.read(programFileProvider.notifier).save())),
           _separator(),
@@ -82,6 +81,7 @@ class RunToolbar extends ConsumerWidget {
             child: DropdownButton<int>(
               value: programs.selected,
               isExpanded: true,
+              hint: const Text('Exemplos'),
               isDense: true,
               underline: const SizedBox.shrink(),
               style: const TextStyle(fontSize: 12, color: Colors.black),

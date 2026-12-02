@@ -1,19 +1,26 @@
 import 'package:plc_core/plc_core.dart';
 
+import '../core/blank_program.dart';
 import 'ladder_example.model.dart';
 
 class ProgramState {
   ProgramState({
     required this.examples,
-    this.selected = 0,
+    this.selected,
     Program? program,
     this.selectedRung,
     this.loadCount = 0,
     this.activeRoutine = 2,
-  }) : program = program ?? examples[selected].program.copyWith();
+      this.restored = false,
+  }) : program = program ?? (selected == null ? blankProgram() : examples[selected].program.copyWith());
 
   final List<LadderExample> examples;
-  final int selected;
+
+  /// Index of the example the program started from; null for a blank project or a restored one.
+  final int? selected;
+
+  /// True when the program was restored from the autosave at startup.
+  final bool restored;
 
   /// The program being edited and run; starts as a copy of the selected example's program.
   final Program program;
@@ -30,7 +37,8 @@ class ProgramState {
   /// Rungs of the active routine.
   List<Rung> get rungs => program.rungsFor(activeRoutine);
 
-  LadderExample get example => examples[selected];
+  /// The selected example; null when the project is not based on one.
+  LadderExample? get example => selected == null ? null : examples[selected!];
 
   ProgramState copyWith({
     Program? program,

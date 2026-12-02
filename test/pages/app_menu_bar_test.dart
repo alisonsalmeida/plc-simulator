@@ -118,9 +118,12 @@ void main() {
 
   testWidgets('Arquivo > Novo loads an empty program', (tester) async {
     await pumpBar(tester);
+    container.read(programProvider.notifier).select(0);
     expect(container.read(programProvider).program.rungs, isNotEmpty);
     await choose(tester, 'Arquivo', 'Novo');
-    expect(container.read(programProvider).program.rungs, isEmpty);
+    final program = container.read(programProvider).program;
+    expect(program.rungs, isEmpty);
+    expect(program.chassis.toJson(), ChassisConfig.blank().toJson());
   });
 
   testWidgets('Arquivo > Exemplos selects the clicked example', (tester) async {

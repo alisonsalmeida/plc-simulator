@@ -97,5 +97,17 @@ void main() {
       json.remove('chassis');
       expect(programFromJson(json).chassis.moduleAt(1), ModuleCatalog.ni4);
     });
+  
+  group('blank chassis', () {
+    test('holds only the CPU; standard keeps the analog modules', () {
+      final blank = ChassisConfig.blank();
+      expect(blank.type, ChassisType.a10);
+      expect(blank.slots.first, ModuleCatalog.emu1400);
+      expect(blank.slots.skip(1), everyElement(ModuleCatalog.empty));
+      expect(blank.slots.any((m) => m.hasAnalogInputs || m.hasAnalogOutputs), isFalse);
+      expect(ChassisConfig.standard.moduleAt(1), ModuleCatalog.ni4);
+      expect(ChassisConfig.fromJson(blank.toJson()).slots, blank.slots);
+    });
   });
+});
 }

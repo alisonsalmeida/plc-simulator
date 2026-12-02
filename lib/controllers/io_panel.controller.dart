@@ -6,7 +6,7 @@ import 'program.controller.dart';
 class IoPanelController extends Notifier<IoPanelState> {
   @override
   IoPanelState build() {
-    final momentary = ref.watch(programProvider.select((s) => s.example.momentaryInputs));
+    final momentary = ref.watch(programProvider.select((s) => s.example?.momentaryInputs ?? const <int>{}));
     return IoPanelState([
       for (var bit = 0; bit < 16; bit++)
         momentary.contains(bit) ? InputKind.momentary : InputKind.toggle,

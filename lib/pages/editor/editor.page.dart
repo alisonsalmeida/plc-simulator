@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../controllers/program.controller.dart';
 import '../../controllers/data_table.controller.dart';
 import '../../controllers/main_view.controller.dart';
 import '../../models/hmi_state.model.dart';
@@ -97,6 +98,7 @@ class EditorPage extends ConsumerWidget {
     return Scaffold(
       body: Stack(
         children: [
+          const _RestoredNotice(),
           Column(
             children: [
               const AppMenuBar(),
@@ -168,4 +170,29 @@ class _ViewTabs extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// Tells once, at startup, that the last work was restored from the autosave.
+class _RestoredNotice extends ConsumerStatefulWidget {
+  const _RestoredNotice();
+
+  @override
+  ConsumerState<_RestoredNotice> createState() => _RestoredNoticeState();
+}
+
+class _RestoredNoticeState extends ConsumerState<_RestoredNotice> {
+  @override
+  void initState() {
+    super.initState();
+    if (!ref.read(programProvider).restored) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Último trabalho restaurado'), duration: Duration(seconds: 3)),
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }
